@@ -16,16 +16,13 @@ tags: [system, settings]
     id: settings-save
 - assertVisible: "保存しました"
 - assertNotVisible: "3〜63 文字で入力してください"
-# 仕様: 実在しないバケットとしてエラー表示（ケース 040 と同じ）
-- extendedWaitUntil:
-    visible: "バケットが見つかりません"
-    timeout: 15000
+# abc は他人のバケットとして実在しうるので、一覧の表示は確認しない
 - takeScreenshot: tests/evidence/ST-GLIST-023-3chars
 - runFlow: ../../subflows/open-settings-from-menu.yaml
 - runFlow:
     file: ../../subflows/fill-guest.yaml
     env:
-      GUEST_VALUE: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      GUEST_VALUE: "s3access-nonexistent-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 - tapOn:
     id: settings-save
 - assertVisible: "保存しました"
