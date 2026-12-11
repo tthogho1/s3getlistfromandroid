@@ -1,0 +1,22 @@
+appId: ${APP_ID}
+name: ST-GLIST-004 ゲストとして使える（ログイン不要）
+tags: [system, boot]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible: "s3access"
+- assertVisible:
+    id: list-header-badge
+- assertVisible: "ゲスト"
+- assertVisible:
+    id: list-menu-button
+- assertNotVisible:
+    id: list-upload-fab
+- takeScreenshot: tests/evidence/ST-GLIST-004

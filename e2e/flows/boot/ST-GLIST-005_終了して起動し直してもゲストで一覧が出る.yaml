@@ -1,0 +1,23 @@
+appId: ${APP_ID}
+name: ST-GLIST-005 アプリを終了して起動し直しても、ゲストのまま一覧が表示される
+tags: [system, boot]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/restart-app.yaml
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible: "ゲスト"
+- assertNotVisible: "バケット名を設定してください"
+- assertNotVisible:
+    id: settings-save
+- takeScreenshot: tests/evidence/ST-GLIST-005

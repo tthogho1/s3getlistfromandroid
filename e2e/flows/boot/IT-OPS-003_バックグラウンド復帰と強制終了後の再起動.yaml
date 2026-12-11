@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+name: IT-OPS-003 バックグラウンド復帰で再取得しない・強制終了後に再起動できる
+tags: [integration, boot]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+# 手順 1-2: ホームへ移動して復帰。一覧が維持され全画面の読み込み表示にならない
+- pressKey: home
+- launchApp:
+    stopApp: false
+- assertVisible:
+    id: list-flatlist
+- assertVisible:
+    id: list-row-new.png
+- takeScreenshot: tests/evidence/IT-OPS-003-resume
+# 手順 3-4: 停止して再起動。設定を保持したまま一覧が出る
+- runFlow: ../../subflows/restart-app.yaml
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- assertNotVisible: "バケット名を設定してください"
+- takeScreenshot: tests/evidence/IT-OPS-003

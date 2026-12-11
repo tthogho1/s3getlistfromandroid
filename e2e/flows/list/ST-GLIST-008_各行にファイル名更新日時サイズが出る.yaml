@@ -1,0 +1,27 @@
+appId: ${APP_ID}
+name: ST-GLIST-008 一覧の各行に、ファイル名・更新日時・サイズが出る
+tags: [system, list]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible:
+    id: list-row-photo.jpg
+- assertVisible: "photo.jpg"
+- assertVisible: "2\\.0 KB"
+- assertVisible:
+    id: list-row-note.txt
+- assertVisible: "note.txt"
+- assertVisible: "1023 B"
+# 更新日時は YYYY/MM/DD HH:mm 形式。控えた時刻（環境変数）と一致すること
+- assertVisible: ".*\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}.*"
+- assertVisible: ".*${PHOTO_JPG_MODIFIED}.*"
+- assertVisible: ".*${NOTE_TXT_MODIFIED}.*"
+- assertNotVisible: ".*files/.*"
+- takeScreenshot: tests/evidence/ST-GLIST-008

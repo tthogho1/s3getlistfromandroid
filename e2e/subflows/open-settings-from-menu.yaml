@@ -1,0 +1,10 @@
+# メニュー経由で設定画面を開く
+appId: ${APP_ID}
+---
+- runFlow: open-menu.yaml
+- tapOn:
+    id: menu-settings
+- extendedWaitUntil:
+    visible:
+      id: settings-save
+    timeout: 10000

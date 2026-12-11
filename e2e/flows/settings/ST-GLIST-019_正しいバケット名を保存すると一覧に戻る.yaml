@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: ST-GLIST-019 正しいバケット名を保存すると一覧に戻り、再取得される
+tags: [system, settings]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertNotVisible: "バケット名を設定してください"
+- assertNotVisible:
+    id: settings-save
+- takeScreenshot: tests/evidence/ST-GLIST-019

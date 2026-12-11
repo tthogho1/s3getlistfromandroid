@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+name: ST-GLIST-013 ファイルが0件のとき
+tags: [system, list]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_B}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible: "ファイルがありません"
+    timeout: 15000
+- assertNotVisible: "再試行"
+- assertNotVisible:
+    id: list-state-retry
+- takeScreenshot: tests/evidence/ST-GLIST-013

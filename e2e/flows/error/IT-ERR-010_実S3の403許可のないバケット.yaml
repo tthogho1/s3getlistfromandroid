@@ -1,0 +1,35 @@
+appId: ${APP_ID}
+name: IT-ERR-010 実 S3 の 403（許可のないバケット）
+tags: [integration, error]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_DENIED}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible: "この操作は許可されていません。バケット名が正しいか確認してください"
+    timeout: 15000
+- assertVisible:
+    id: list-state-retry
+- assertVisible:
+    id: list-state-settings
+- takeScreenshot: tests/evidence/IT-ERR-010
+# 手順 3: 設定画面へ
+- tapOn:
+    id: list-state-settings
+- assertVisible:
+    id: settings-save
+# 手順 4: BUCKET_GUEST_A に直して保存
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+- tapOn:
+    id: settings-save
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- takeScreenshot: tests/evidence/IT-ERR-010-recovered

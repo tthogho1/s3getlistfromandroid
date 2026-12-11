@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: IT-LIST-010 未認証 ID（ゲスト）で実バケットの一覧を取得
+tags: [integration, list]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- assertVisible: "ゲスト"
+# 更新日時の降順（new.png 最新 > mid.pdf > old.txt 最古）
+- assertVisible:
+    id: list-row-mid.pdf
+    below:
+      id: list-row-new.png
+- assertVisible:
+    id: list-row-old.txt
+    below:
+      id: list-row-mid.pdf
+# files/ 外のオブジェクト・フォルダ相当キーは表示されない
+- assertNotVisible: ".*files/.*"
+- assertNotVisible: ".*emptydir.*"
+- takeScreenshot: tests/evidence/IT-LIST-010

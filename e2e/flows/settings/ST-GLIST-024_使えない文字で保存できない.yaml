@@ -1,0 +1,70 @@
+appId: ${APP_ID}
+name: ST-GLIST-024 使えない文字が含まれるとき保存できない
+tags: [system, settings]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: "${USER_BUCKET}"
+# 入力 1: MyBucket
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "MyBucket"
+- tapOn:
+    id: settings-save
+- assertVisible: "英小文字・数字・「.」「-」のみ使用できます"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-024-1
+# 次の入力へ。前のエラーを消すため V02 を挟む
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "英小文字・数字・「.」「-」のみ使用できます"
+# 入力 2: my_bucket
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "my_bucket"
+- tapOn:
+    id: settings-save
+- assertVisible: "英小文字・数字・「.」「-」のみ使用できます"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-024-2
+# 次の入力へ。前のエラーを消すため V02 を挟む
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "英小文字・数字・「.」「-」のみ使用できます"
+# 入力 3: my bucket
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "my bucket"
+- tapOn:
+    id: settings-save
+- assertVisible: "英小文字・数字・「.」「-」のみ使用できます"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-024-3
+# 次の入力へ。前のエラーを消すため V02 を挟む
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "英小文字・数字・「.」「-」のみ使用できます"
+# 入力 4: バケット名
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "バケット名"
+- tapOn:
+    id: settings-save
+- assertVisible: "英小文字・数字・「.」「-」のみ使用できます"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-024-4
+# 次の入力へ。前のエラーを消すため V02 を挟む
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "英小文字・数字・「.」「-」のみ使用できます"

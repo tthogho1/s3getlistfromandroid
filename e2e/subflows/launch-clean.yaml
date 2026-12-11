@@ -1,0 +1,8 @@
+# データ消去してアプリを起動し、バケット未設定の案内が出るまで待つ（初期状態の起点）
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "バケット名を設定してください"
+    timeout: 15000

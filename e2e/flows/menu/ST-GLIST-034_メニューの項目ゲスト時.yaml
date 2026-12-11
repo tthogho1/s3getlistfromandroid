@@ -1,0 +1,25 @@
+appId: ${APP_ID}
+name: ST-GLIST-034 メニューに出る項目（ゲスト時）
+tags: [system, menu]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-menu.yaml
+- assertVisible: "Google でログイン"
+- assertVisible:
+    id: menu-sign-in
+- assertVisible: "バケット設定"
+- assertVisible: "バージョン.*"
+- assertNotVisible: "ログアウト"
+- assertNotVisible:
+    id: menu-sign-out
+- assertNotVisible:
+    id: menu-account
+- takeScreenshot: tests/evidence/ST-GLIST-034

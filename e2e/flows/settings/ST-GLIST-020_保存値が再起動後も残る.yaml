@@ -1,0 +1,26 @@
+appId: ${APP_ID}
+name: ST-GLIST-020 保存した値が、アプリを閉じて開き直しても残る
+tags: [system, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/restart-app.yaml
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- assertVisible:
+    id: settings-guest-input
+    text: ${BUCKET_A}
+- assertVisible:
+    id: settings-user-input
+    text: ${USER_BUCKET}
+- takeScreenshot: tests/evidence/ST-GLIST-020

@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: IT-OPS-002 未定義ディープリンクで一覧が表示される
+tags: [integration, boot]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- openLink: s3access://unknown/path
+- extendedWaitUntil:
+    visible:
+      id: list-menu-button
+    timeout: 15000
+- assertVisible: "s3access"
+- assertVisible:
+    id: list-row-new.png
+- assertNotVisible: "エラーが発生しました"
+- assertNotVisible: "再読み込み"
+- takeScreenshot: tests/evidence/IT-OPS-002

@@ -1,0 +1,9 @@
+# 未設定の案内の「バケット設定へ」から設定画面を開く
+appId: ${APP_ID}
+---
+- tapOn:
+    id: list-state-settings
+- extendedWaitUntil:
+    visible:
+      id: settings-save
+    timeout: 10000

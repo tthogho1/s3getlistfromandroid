@@ -1,0 +1,66 @@
+appId: ${APP_ID}
+name: ST-GLIST-025 先頭・末尾の文字と、連続するドットのチェック
+tags: [system, settings]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: "${USER_BUCKET}"
+# 入力 1: -bucket
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "-bucket"
+- tapOn:
+    id: settings-save
+- assertVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-025-1
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+# 入力 2: bucket-
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "bucket-"
+- tapOn:
+    id: settings-save
+- assertVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-025-2
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+# 入力 3: .bucket
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ".bucket"
+- tapOn:
+    id: settings-save
+- assertVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-025-3
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+# 入力 4: my..bucket
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "my..bucket"
+- tapOn:
+    id: settings-save
+- assertVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-025-4
+- runFlow: ../../subflows/reset-guest-error.yaml
+- assertNotVisible: "先頭と末尾は英小文字か数字にし、「..」は使用できません"

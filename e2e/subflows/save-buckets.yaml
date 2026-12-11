@@ -1,0 +1,13 @@
+# 設定画面で 2 欄を入力して「保存」を押す（GUEST_VALUE / USER_VALUE）
+appId: ${APP_ID}
+---
+- runFlow:
+    file: fill-guest.yaml
+    env:
+      GUEST_VALUE: ${GUEST_VALUE}
+- runFlow:
+    file: fill-user.yaml
+    env:
+      USER_VALUE: ${USER_VALUE}
+- tapOn:
+    id: settings-save

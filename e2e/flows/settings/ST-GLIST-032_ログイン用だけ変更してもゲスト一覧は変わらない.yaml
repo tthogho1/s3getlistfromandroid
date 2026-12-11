@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: ST-GLIST-032 ログインユーザー用だけ変更しても、ゲストの一覧は変わらない
+tags: [system, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: ${BUCKET_B}
+- tapOn:
+    id: settings-save
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible:
+    id: list-row-photo.jpg
+    below:
+      id: list-row-報告書_2026年12月.pdf
+- assertNotVisible: "バケット名を設定してください"
+- assertNotVisible:
+    id: list-state-retry
+- takeScreenshot: tests/evidence/ST-GLIST-032

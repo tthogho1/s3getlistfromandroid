@@ -1,0 +1,26 @@
+appId: ${APP_ID}
+name: ST-GLIST-014 件数が多いとき（120件）に最後まで見られる
+tags: [system, list, large]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_C}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-item-120.txt
+    timeout: 15000
+- assertVisible:
+    id: list-row-item-119.txt
+    below:
+      id: list-row-item-120.txt
+- scrollUntilVisible:
+    element:
+      id: list-row-item-001.txt
+    direction: DOWN
+    speed: 90
+    timeout: 120000
+- assertVisible:
+    id: list-row-item-001.txt
+- takeScreenshot: tests/evidence/ST-GLIST-014

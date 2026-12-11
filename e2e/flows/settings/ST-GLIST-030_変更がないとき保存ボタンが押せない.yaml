@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: ST-GLIST-030 何も変更していないときは保存ボタンが押せない
+tags: [system, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- assertVisible:
+    id: settings-save
+    enabled: false
+- takeScreenshot: tests/evidence/ST-GLIST-030-disabled
+- tapOn:
+    id: settings-guest-input
+- inputText: "x"
+- assertVisible:
+    id: settings-save
+    enabled: true
+- eraseText: 1
+- assertVisible:
+    id: settings-save
+    enabled: false
+- takeScreenshot: tests/evidence/ST-GLIST-030

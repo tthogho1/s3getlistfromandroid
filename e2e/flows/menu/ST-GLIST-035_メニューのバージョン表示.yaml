@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: ST-GLIST-035 メニューのバージョン表示
+tags: [system, menu]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-menu.yaml
+- assertVisible:
+    id: menu-version
+- assertVisible: "バージョン ${APP_VERSION} \\(${APP_BUILD}\\)"
+- assertNotVisible: ".*undefined.*"
+- takeScreenshot: tests/evidence/ST-GLIST-035

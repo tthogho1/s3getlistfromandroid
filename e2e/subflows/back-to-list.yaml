@@ -1,0 +1,9 @@
+# 設定画面で保存せずに戻る操作をして一覧画面に戻る（キーボードが開いていても 1 回の戻るで遷移させるため先に閉じる）
+appId: ${APP_ID}
+---
+- hideKeyboard
+- back
+- extendedWaitUntil:
+    visible:
+      id: list-menu-button
+    timeout: 10000

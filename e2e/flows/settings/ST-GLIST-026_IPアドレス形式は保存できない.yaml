@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+name: ST-GLIST-026 IPアドレス形式は保存できない
+tags: [system, settings]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: "${USER_BUCKET}"
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "192.168.0.1"
+- tapOn:
+    id: settings-save
+- assertVisible: "IP アドレス形式は使用できません"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-026

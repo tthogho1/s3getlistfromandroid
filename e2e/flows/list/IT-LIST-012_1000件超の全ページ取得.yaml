@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: IT-LIST-012 1,000 件超の全ページ取得
+tags: [integration, list, large]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_BIG}
+      USER_VALUE: ${USER_BUCKET}
+# 先頭が最新の item-1001.txt（1 ページ目の 1,000 件で止まっていない）
+- extendedWaitUntil:
+    visible:
+      id: list-row-item-1001.txt
+    timeout: 60000
+# 最下部まで（約 1,000 行分）スクロールして最古を確認
+- scrollUntilVisible:
+    element:
+      id: list-row-item-0001.txt
+    direction: DOWN
+    speed: 95
+    timeout: 300000
+- assertVisible:
+    id: list-row-item-0001.txt
+- takeScreenshot: tests/evidence/IT-LIST-012

@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: IT-SET-010 保存でバケットを切り替えると実一覧が変わる
+tags: [integration, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_B}
+- tapOn:
+    id: settings-save
+# 保存直後: 一覧に戻り通知。A の一覧が残って見えない（読み込み表示を経る）
+- assertVisible: "保存しました"
+- assertNotVisible:
+    id: list-row-new.png
+- extendedWaitUntil:
+    visible:
+      id: list-row-bucket-b-only.txt
+    timeout: 15000
+- assertNotVisible:
+    id: list-row-new.png
+- takeScreenshot: tests/evidence/IT-SET-010

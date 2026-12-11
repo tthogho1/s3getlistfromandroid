@@ -1,0 +1,34 @@
+appId: ${APP_ID}
+name: IT-LIST-011 呼び出しごとのバケット指定が効く
+tags: [integration, list]
+---
+# 手順 1: BUCKET_GUEST_A を設定して一覧を確認
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- assertNotVisible: "バケットが見つかりません"
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+# 手順 2: BUCKET_GUEST_B に変更して保存
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_B}
+- tapOn:
+    id: settings-save
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-bucket-b-only.txt
+    timeout: 15000
+- assertNotVisible:
+    id: list-row-new.png
+- assertNotVisible: "バケットが見つかりません"
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- takeScreenshot: tests/evidence/IT-LIST-011

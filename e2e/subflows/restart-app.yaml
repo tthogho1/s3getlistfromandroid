@@ -1,0 +1,5 @@
+# アプリを終了して起動し直す（データは消さない）
+appId: ${APP_ID}
+---
+- stopApp
+- launchApp

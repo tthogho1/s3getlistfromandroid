@@ -1,0 +1,22 @@
+appId: ${APP_ID}
+name: IT-LIST-013 実バケットの 0 件・未設定表示
+tags: [integration, list]
+---
+# 手順 1-2: 初期状態は未設定の案内
+- runFlow: ../../subflows/launch-clean.yaml
+- assertVisible:
+    id: list-state-settings
+- assertVisible: "バケット設定へ"
+# 手順 3: 両欄に BUCKET_EMPTY を入力して保存
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_EMPTY}
+      USER_VALUE: ${BUCKET_EMPTY}
+# 手順 4
+- extendedWaitUntil:
+    visible: "ファイルがありません"
+    timeout: 15000
+- assertNotVisible: "再試行"
+- takeScreenshot: tests/evidence/IT-LIST-013

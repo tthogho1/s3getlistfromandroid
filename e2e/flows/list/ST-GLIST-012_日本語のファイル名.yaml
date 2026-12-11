@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: ST-GLIST-012 日本語など全角文字のファイル名
+tags: [system, list]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible: "報告書_2026年12月.pdf"
+- takeScreenshot: tests/evidence/ST-GLIST-012

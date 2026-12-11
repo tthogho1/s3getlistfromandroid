@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: ST-GLIST-039 権限のないバケットを指定したとき
+tags: [system, error]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_D}
+      USER_VALUE: ${USER_BUCKET}
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible: "この操作は許可されていません。バケット名が正しいか確認してください"
+    timeout: 15000
+- assertVisible:
+    id: list-state-retry
+- assertVisible:
+    id: list-state-settings
+- assertNotVisible:
+    id: list-flatlist
+- takeScreenshot: tests/evidence/ST-GLIST-039
+- tapOn:
+    id: list-state-retry
+- extendedWaitUntil:
+    visible: "この操作は許可されていません。バケット名が正しいか確認してください"
+    timeout: 15000
+- assertVisible:
+    id: list-state-retry
+- tapOn:
+    id: list-state-settings
+- assertVisible:
+    id: settings-save

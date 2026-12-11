@@ -1,0 +1,7 @@
+# 設定画面のログインユーザー用欄を USER_VALUE に置き換える（保存はしない）
+appId: ${APP_ID}
+---
+- tapOn:
+    id: settings-user-input
+- eraseText: 100
+- inputText: "${USER_VALUE}"

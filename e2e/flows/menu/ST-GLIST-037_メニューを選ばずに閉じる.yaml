@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: ST-GLIST-037 メニューを選ばずに閉じる
+tags: [system, menu]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-menu.yaml
+# メニューの外側（暗くなっている部分）をタップする。座標指定は使わず、
+# メニュー背面にあるヘッダーのタイトル位置（= モーダルの背景部分）をタップする
+- tapOn: "s3access"
+- assertNotVisible:
+    id: menu-settings
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+- assertNotVisible:
+    id: settings-save
+- takeScreenshot: tests/evidence/ST-GLIST-037

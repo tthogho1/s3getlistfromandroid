@@ -1,0 +1,7 @@
+# 設定画面のゲスト用欄を GUEST_VALUE に置き換える（保存はしない）
+appId: ${APP_ID}
+---
+- tapOn:
+    id: settings-guest-input
+- eraseText: 100
+- inputText: "${GUEST_VALUE}"

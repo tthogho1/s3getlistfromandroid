@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: ST-GLIST-011 サイズの単位と小数の出し方
+tags: [system, list]
+env:
+  # 1.5 GB のファイルを登録できた場合のみ true にする（仕様 4-2 の省略可）
+  HAS_1_5GB_FILE: "false"
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible: "1023 B"
+- assertVisible: "1\\.0 KB"
+- assertVisible: "2\\.0 KB"
+- assertVisible: "1\\.0 MB"
+- assertVisible: "1\\.5 MB"
+- runFlow:
+    when:
+      true: ${HAS_1_5GB_FILE == 'true'}
+    commands:
+      - scrollUntilVisible:
+          element: "1\\.5 GB"
+          direction: DOWN
+          timeout: 30000
+      - assertVisible: "1\\.5 GB"
+- takeScreenshot: tests/evidence/ST-GLIST-011

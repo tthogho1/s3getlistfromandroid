@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: ST-GLIST-028 前後の空白は取り除かれる
+tags: [system, settings]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "  ${BUCKET_A}  "
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: "${USER_BUCKET}"
+- tapOn:
+    id: settings-save
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertNotVisible: "バケット名を入力してください"
+- assertNotVisible: "英小文字・数字・「.」「-」のみ使用できます"
+- takeScreenshot: tests/evidence/ST-GLIST-028

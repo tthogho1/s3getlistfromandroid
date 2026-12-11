@@ -1,0 +1,9 @@
+# 一覧画面のメニューボタンを押してメニューを開く
+appId: ${APP_ID}
+---
+- tapOn:
+    id: list-menu-button
+- extendedWaitUntil:
+    visible:
+      id: menu-settings
+    timeout: 10000

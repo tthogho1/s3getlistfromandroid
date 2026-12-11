@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: IT-SET-009 保存値がアプリ再起動後も残る
+tags: [integration, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+# 手順 2-3: データを消さずに停止・起動
+- runFlow: ../../subflows/restart-app.yaml
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+- assertNotVisible: "バケット名を設定してください"
+# 手順 4: 設定画面の 2 欄に保存値が入っている
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- assertVisible:
+    id: settings-guest-input
+    text: ${BUCKET_GUEST_A}
+- assertVisible:
+    id: settings-user-input
+    text: ${USER_BUCKET}
+- takeScreenshot: tests/evidence/IT-SET-009

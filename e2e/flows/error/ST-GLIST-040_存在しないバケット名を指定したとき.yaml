@@ -1,0 +1,26 @@
+appId: ${APP_ID}
+name: ST-GLIST-040 存在しないバケット名を指定したとき
+tags: [system, error]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_NONEXISTENT}
+      USER_VALUE: ${USER_BUCKET}
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible: "バケットが見つかりません"
+    timeout: 15000
+- assertVisible:
+    id: list-state-retry
+- assertVisible:
+    id: list-state-settings
+- assertNotVisible:
+    id: list-flatlist
+- takeScreenshot: tests/evidence/ST-GLIST-040
+- tapOn:
+    id: list-state-settings
+- assertVisible:
+    id: settings-save

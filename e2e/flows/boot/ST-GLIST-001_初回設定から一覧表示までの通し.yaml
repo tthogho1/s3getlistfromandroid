@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+name: ST-GLIST-001 初めてアプリを使い、設定してから一覧を見るまでの通し
+tags: [system, boot]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- assertVisible:
+    id: list-state-settings
+- assertVisible: "バケット設定へ"
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible:
+    id: list-row-photo.jpg
+    below:
+      id: list-row-報告書_2026年12月.pdf
+- assertVisible: "ゲスト"
+- runFlow: ../../subflows/open-menu.yaml
+- assertVisible: "バケット設定"
+- assertVisible:
+    id: menu-version
+- takeScreenshot: tests/evidence/ST-GLIST-001
+- back
+- assertNotVisible:
+    id: menu-settings

@@ -1,0 +1,57 @@
+appId: ${APP_ID}
+name: ST-GLIST-027 2つの入力欄の片方、または両方が不正なとき
+tags: [system, settings]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "${BUCKET_A}"
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: "BAD_NAME"
+- tapOn:
+    id: settings-save
+# エラーはログインユーザー用欄（下の欄）の下にだけ出る
+- assertVisible:
+    text: "英小文字・数字・「.」「-」のみ使用できます"
+    below:
+      id: settings-user-input
+- assertNotVisible:
+    text: "英小文字・数字・「.」「-」のみ使用できます"
+    above:
+      id: settings-user-input
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-027-user-only
+- runFlow: ../../subflows/back-to-list.yaml
+- assertVisible: "バケット名を設定してください"
+- runFlow: ../../subflows/restart-app.yaml
+- extendedWaitUntil:
+    visible: "バケット名を設定してください"
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "x"
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: "Y"
+- tapOn:
+    id: settings-save
+- assertVisible:
+    text: "3〜63 文字で入力してください"
+    above:
+      id: settings-user-input
+- assertVisible:
+    text: "3〜63 文字で入力してください"
+    below:
+      id: settings-user-input
+- assertVisible:
+    id: settings-save
+- takeScreenshot: tests/evidence/ST-GLIST-027

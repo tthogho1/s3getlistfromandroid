@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: ST-GLIST-003 ゲスト用だけ未設定のときは案内が出る
+tags: [system, boot]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: ${USER_BUCKET}
+- tapOn:
+    id: settings-save
+- assertVisible: "バケット名を入力してください"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-003
+# 続けてゲスト用に A を入れて保存
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+- tapOn:
+    id: settings-save
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertNotVisible: "バケット名を入力してください"

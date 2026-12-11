@@ -1,0 +1,10 @@
+# 初期状態から起動し、設定画面で 2 欄を保存する（GUEST_VALUE / USER_VALUE）。保存直後の画面で終わる
+appId: ${APP_ID}
+---
+- runFlow: launch-clean.yaml
+- runFlow: open-settings-from-notset.yaml
+- runFlow:
+    file: save-buckets.yaml
+    env:
+      GUEST_VALUE: ${GUEST_VALUE}
+      USER_VALUE: ${USER_VALUE}

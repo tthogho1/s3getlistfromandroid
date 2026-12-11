@@ -1,0 +1,19 @@
+appId: ${APP_ID}
+name: IT-ERR-011 実 S3 の NoSuchBucket
+tags: [integration, error]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_NONEXISTENT}
+      USER_VALUE: ${USER_BUCKET}
+# 保存自体は成功する（保存時は存在確認しない）
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible: "バケットが見つかりません"
+    timeout: 15000
+- assertVisible:
+    id: list-state-retry
+- assertVisible:
+    id: list-state-settings
+- takeScreenshot: tests/evidence/IT-ERR-011

@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: ST-GLIST-021 バケット名が空のとき保存できない
+tags: [system, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- tapOn:
+    id: settings-guest-input
+- eraseText: 100
+- tapOn:
+    id: settings-save
+- assertVisible: "バケット名を入力してください"
+- assertVisible:
+    id: settings-save
+- assertNotVisible: "保存しました"
+- takeScreenshot: tests/evidence/ST-GLIST-021
+- runFlow: ../../subflows/back-to-list.yaml
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000

@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: IT-MENU-003 実ビルドのバージョン表示
+tags: [integration, menu]
+---
+# バージョン表示は設定・AWS に依存しないため、初期状態の一覧画面で確認する
+- runFlow: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-menu.yaml
+- assertVisible:
+    id: menu-version
+- assertVisible: "バージョン ${APP_VERSION} \\(${APP_BUILD}\\)"
+- takeScreenshot: tests/evidence/IT-MENU-003

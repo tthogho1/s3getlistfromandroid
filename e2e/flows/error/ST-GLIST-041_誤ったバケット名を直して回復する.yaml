@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: ST-GLIST-041 誤ったバケット名を直して、エラーから回復する
+tags: [system, error]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_D}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible: "この操作は許可されていません。バケット名が正しいか確認してください"
+    timeout: 15000
+- tapOn:
+    id: list-state-settings
+- assertVisible:
+    id: settings-save
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+- tapOn:
+    id: settings-save
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- assertVisible:
+    id: list-row-photo.jpg
+    below:
+      id: list-row-報告書_2026年12月.pdf
+- takeScreenshot: tests/evidence/ST-GLIST-041

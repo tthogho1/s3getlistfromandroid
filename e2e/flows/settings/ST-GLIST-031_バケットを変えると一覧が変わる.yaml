@@ -1,0 +1,40 @@
+appId: ${APP_ID}
+name: ST-GLIST-031 ゲスト用バケットを変えると、一覧が別のバケットの内容に変わる
+tags: [system, settings]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "${BUCKET_C}"
+- tapOn:
+    id: settings-save
+- extendedWaitUntil:
+    visible:
+      id: list-row-item-120.txt
+    timeout: 15000
+- assertNotVisible:
+    id: list-row-報告書_2026年12月.pdf
+- takeScreenshot: tests/evidence/ST-GLIST-031-bucketC
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: "${BUCKET_B}"
+- tapOn:
+    id: settings-save
+- extendedWaitUntil:
+    visible: "ファイルがありません"
+    timeout: 15000
+- assertNotVisible:
+    id: list-row-item-120.txt
+- takeScreenshot: tests/evidence/ST-GLIST-031

@@ -1,0 +1,43 @@
+appId: ${APP_ID}
+name: IT-ERR-009 機内モードでの NETWORK 表示と復帰後の再試行
+tags: [integration, error, airplane]
+# 後始末: 失敗・中断しても機内モードを必ず OFF に戻す
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-row-new.png
+    timeout: 15000
+# 手順 1-2: 機内モード ON → プル・トゥ・リフレッシュ
+- setAirplaneMode: enabled
+- swipe:
+    start: 50%, 30%
+    end: 50%, 80%
+# 手順 3
+- extendedWaitUntil:
+    visible: "ネットワークに接続できません"
+    timeout: 60000
+- assertVisible:
+    id: list-state-retry
+- assertNotVisible:
+    id: list-state-settings
+- takeScreenshot: tests/evidence/IT-ERR-009
+# 手順 4-5: 機内モード OFF → 再試行（接続の復帰待ちがあるため再試行つきで）
+- setAirplaneMode: disabled
+- retry:
+    maxRetries: 5
+    commands:
+      - tapOn:
+          id: list-state-retry
+      - extendedWaitUntil:
+          visible:
+            id: list-row-new.png
+          timeout: 15000
+- assertNotVisible: "ネットワークに接続できません"
+- takeScreenshot: tests/evidence/IT-ERR-009-recovered

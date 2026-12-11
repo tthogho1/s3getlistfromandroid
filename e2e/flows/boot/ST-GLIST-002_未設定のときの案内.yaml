@@ -1,0 +1,22 @@
+appId: ${APP_ID}
+name: ST-GLIST-002 初回起動でバケット名が未設定のときの案内
+tags: [system, boot]
+---
+- runFlow: ../../subflows/launch-clean.yaml
+- assertVisible: "バケット名を設定してください"
+- assertVisible:
+    id: list-state-settings
+- assertNotVisible: "再試行"
+- assertNotVisible:
+    id: list-flatlist
+- takeScreenshot: tests/evidence/ST-GLIST-002
+- tapOn:
+    id: list-state-settings
+- assertVisible:
+    id: settings-save
+# 2 欄が空 = 保存済みと同一のため「保存」は無効
+- assertVisible:
+    id: settings-save
+    enabled: false
+- assertVisible: "ゲスト用バケット名"
+- assertVisible: "ログインユーザー用バケット名"
