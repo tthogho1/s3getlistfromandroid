@@ -1,0 +1,34 @@
+# 配布ビルド（基本設計 1-7、7-9）。EXPO_TOKEN は GitHub Secrets、EXPO_PUBLIC_* は EAS の環境変数で渡す。
+name: build-android
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # EXPO_PUBLIC_* はクラウドビルドに引き継がれないため、EAS の環境変数（preview 環境）に登録しておく。
+      # eas.json の preview プロファイルが "environment": "preview" を参照する。
+      - name: EAS Build (preview APK)
+        run: eas build --platform android --profile preview --non-interactive --no-wait
