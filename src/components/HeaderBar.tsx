@@ -7,12 +7,21 @@ import type { AuthStatus } from '@/types';
 interface Props {
   authStatus: AuthStatus;
   onMenu: () => void;
+  /** 渡されたときだけ「上へ」ボタンを表示する（ルート以外のフォルダを表示中） */
+  onUp?: () => void;
 }
 
-export function HeaderBar({ authStatus, onMenu }: Props) {
+export function HeaderBar({ authStatus, onMenu, onUp }: Props) {
   const signedIn = authStatus === 'signedIn';
   return (
     <Appbar.Header>
+      {onUp && (
+        <Appbar.BackAction
+          testID={TEST_IDS.listUpButton}
+          accessibilityLabel={LABELS.up}
+          onPress={onUp}
+        />
+      )}
       <Appbar.Content title={LABELS.appTitle} />
       <Chip
         testID={TEST_IDS.listHeaderBadge}

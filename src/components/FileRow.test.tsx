@@ -7,7 +7,8 @@ import * as format from '@/utils/format';
 import { FileRow } from './FileRow';
 
 const baseItem: FileItem = {
-  key: 'files/a.txt',
+  kind: 'file',
+  key: 'a.txt',
   name: 'a.txt',
   size: 2048,
   lastModified: new Date(2026, 11, 1, 9, 5),
@@ -26,7 +27,7 @@ describe('FileRow', () => {
 
   it('UT-ROW-002 日本語・長い名前・記号を含む名前', async () => {
     const name = '報告 書(1)#' + 'x'.repeat(200) + '.pdf';
-    await renderWithProviders(<FileRow item={{ ...baseItem, key: `files/${name}`, name }} />);
+    await renderWithProviders(<FileRow item={{ ...baseItem, key: name, name }} />);
     expect(screen.getByTestId(TEST_IDS.listRow(name))).toBeOnTheScreen();
     const text = screen.getByText(name);
     expect(text.props.numberOfLines).toBe(1);

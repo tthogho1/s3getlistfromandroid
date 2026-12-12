@@ -10,6 +10,7 @@ import {
   press,
   pressSave,
   pullToRefresh,
+  entryNames,
   rowNames,
   s3Item,
   seedSettings,
@@ -26,27 +27,30 @@ describe('LIST 一覧画面 ↔ fileListStore ↔ s3Service ↔ Amplify Storage'
     seedSettings(SETTINGS);
   });
 
-  it('IT-LIST-001 list の戻り値が、フォルダ除外・更新日時の降順・表示名変換を経て行になる', async () => {
+  it('IT-LIST-001 list の戻り値が、フォルダ行・フォルダキー除外・更新日時の降順を経て行になる', async () => {
     mocks.list.mockResolvedValue({
       items: [
         s3Item('b.txt', { size: 2048, lastModified: new Date(2024, 0, 2, 3, 4) }),
-        s3Item('emptydir/', { size: 0 }),
         s3Item('a.pdf', { size: 1536, lastModified: new Date(2025, 5, 7, 8, 9) }),
-        s3Item('sub/c.txt', { size: 10, lastModified: new Date(2023, 11, 31, 23, 59) }),
       ],
+      excludedSubpaths: ['sub/', 'emptydir/'],
     });
 
     const app = await launchApp();
     await app.screen.findByText('a.pdf');
 
-    expect(rowNames(app)).toEqual(['a.pdf', 'b.txt', 'sub/c.txt']);
+    // フォルダ（名前の昇順）→ ファイル（更新日時の降順）
+    expect(entryNames(app)).toEqual(['emptydir', 'sub', 'a.pdf', 'b.txt']);
+    expect(app.screen.getByTestId('list-folder-emptydir')).toBeTruthy();
+    expect(app.screen.getByTestId('list-folder-sub')).toBeTruthy();
+    // フォルダ行の表示名に末尾の / が含まれない。フォルダ内のファイルはルートに出ない
     expect(app.screen.queryByText('emptydir/')).toBeNull();
+    expect(app.screen.queryByText('sub/')).toBeNull();
+    expect(app.screen.queryByText('sub/c.txt')).toBeNull();
     expect(app.screen.getByText('2025/06/07 08:09')).toBeTruthy();
     expect(app.screen.getByText('2024/01/02 03:04')).toBeTruthy();
-    expect(app.screen.getByText('2023/12/31 23:59')).toBeTruthy();
     expect(app.screen.getByText('1.5 KB')).toBeTruthy();
     expect(app.screen.getByText('2.0 KB')).toBeTruthy();
-    expect(app.screen.getByText('10 B')).toBeTruthy();
     expect(app.screen.queryByRole('progressbar')).toBeNull();
   });
 
@@ -67,7 +71,8 @@ describe('LIST 一覧画面 ↔ fileListStore ↔ s3Service ↔ Amplify Storage'
 
     const calls = listArgs();
     for (const c of calls) {
-      expect(c.path).toBe('files/');
+      expect(c.path).toBe('');
+      expect(c.options.subpathStrategy).toEqual({ strategy: 'exclude' });
       expect(c.options.listAll).toBe(true);
       expect(c.options.bucket.region).toBe('ap-northeast-1');
       expect(c.options.bucket.bucketName).not.toBe('s3access-placeholder');
@@ -77,15 +82,15 @@ describe('LIST 一覧画面 ↔ fileListStore ↔ s3Service ↔ Amplify Storage'
 
   it('IT-LIST-003 取得成功かつ 0 件のとき「ファイルがありません」を表示する', async () => {
     // 1. 空配列
-    mocks.list.mockResolvedValue({ items: [] });
+    mocks.list.mockResolvedValue({ items: [], excludedSubpaths: [] });
     const app1 = await launchApp();
     expect(await app1.screen.findByText('ファイルがありません')).toBeTruthy();
     expect(app1.screen.queryByText('再試行')).toBeNull();
     expect(app1.useFileListStore.getState().status).toBe('success');
     await app1.unmount();
 
-    // 2. フォルダキーのみ
-    mocks.list.mockResolvedValue({ items: [s3Item('files/'), s3Item('files/x/')] });
+    // 2. 現在のフォルダ自身を表す末尾 / のキーのみ（excludedSubpaths は空）
+    mocks.list.mockResolvedValue({ items: [s3Item('x/')], excludedSubpaths: [] });
     const app2 = await launchApp();
     expect(await app2.screen.findByText('ファイルがありません')).toBeTruthy();
     expect(app2.screen.queryByText('再試行')).toBeNull();

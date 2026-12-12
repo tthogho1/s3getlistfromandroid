@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 版数 | 1.0（ドラフト） |
+| 版数 | 1.1（ドラフト）。2026-12-12: 一覧をバケット全体のフォルダ閲覧に変更（`changes/20261212-folder-browsing/`） |
 | 作成日 | 2026-12-11 |
 | 入力資料 | `docs/specs/requirements-definition.md`、`docs/specs/basic-design.md`（いずれも承認済み） |
 | 対象 | Android（今回のリリース）。iOS 固有の処理は、インターフェースだけを定義する |
@@ -21,6 +21,7 @@
 | 6 | 大きいファイルのアップロード | `fetch(uri).blob()` を Amplify に渡す方式とする（基本設計 7-5）。 | 結合テストで 1 GB のファイルをアップロードし、完走することとメモリ使用量を確認する。問題があれば別途方式を検討する |
 | 7 | アプリ ID | `com.example.s3access`（開発用は `com.example.s3access.dev`）を仮置きとし、パラメータで差し替えられるようにする（5-1）。 | 配布前に正式な値を決める |
 | 8 | エラーの分類条件 | 3-2-2 で定義する。 | 単体テストで、全分岐を検証する |
+| 9 | ルートの一覧（2026-12-12 追加） | ルートは `path: ''` で `list` を呼び、`subpathStrategy: { strategy: 'exclude' }` で区切り文字 `/` を指定する。下の階層は `excludedSubpaths`（末尾が `/` のパス）で受け取る。 | Development Build で、ルートとフォルダ内の一覧が取れることを確認する。`path: ''` が Amplify の入力検証で拒否される場合は、ルートだけ別の指定方法に切り替える（変更箇所は `s3Service.listFolder` に限る） |
 
 ---
 
@@ -75,24 +76,30 @@ sequenceDiagram
   participant Amp as Amplify Storage
   participant AWS as Amazon S3
 
-  U->>Scr: 表示 / プル / 再試行
-  Scr->>List: fetch(mode)
+  alt フォルダ行・パスバーのタップ / 上へ / Android の戻る（ルート以外）
+    U->>Scr: 操作
+    Scr->>List: goTo(prefix) / goUp()
+    List->>List: prefix を更新 → fetch('initial')
+  else 表示 / プル / 再試行
+    U->>Scr: 操作
+    Scr->>List: fetch(mode)（現在の prefix）
+  end
   List->>S3: resolveBucket(authStatus, settings, env.region)
   alt bucketName が空
     S3-->>List: null
     List-->>Scr: status = 'bucketNotSet'
   else 設定あり
     List->>List: requestSeq += 1、status = 'loading' または 'refreshing'
-    List->>S3: listFiles(bucket)
-    S3->>Amp: list({ path: 'files/', options: { listAll: true, bucket } })
-    Amp->>AWS: ListObjectsV2（continuation token で全ページ）
-    AWS-->>Amp: Contents[]
-    Amp-->>S3: items[]
-    S3->>S3: フォルダキーを除外し、FileItem に変換し、lastModified の降順に並べる
-    S3-->>List: FileItem[]
+    List->>S3: listFolder(bucket, prefix)
+    S3->>Amp: list({ path: prefix, options: { listAll: true, bucket, subpathStrategy: { strategy: 'exclude' } } })
+    Amp->>AWS: ListObjectsV2（prefix、delimiter=/、continuation token で全ページ）
+    AWS-->>Amp: Contents[]、CommonPrefixes[]
+    Amp-->>S3: items[]、excludedSubpaths[]
+    S3->>S3: excludedSubpaths → FolderItem、items（prefix 自身と末尾 / を除く）→ FileItem、sortEntries で並べる
+    S3-->>List: ListEntry[]
     alt requestSeq が最新
       List-->>Scr: status = 'success'、items
-    else 古い要求（途中でバケットや認証が変わった）
+    else 古い要求（途中でフォルダ、バケット、認証が変わった）
       List->>List: 結果を捨てる
     end
   end
@@ -111,7 +118,7 @@ sequenceDiagram
   participant Blob as react-native-blob-util
   participant MS as MediaStore
 
-  U->>Row: 行タップ
+  U->>Row: ファイル行タップ（どのフォルダでも可）
   Row->>Tr: enqueueDownload(file)
   alt 同じキーがキューにある（待機中・実行中）
     Tr-->>Row: 無視する
@@ -162,12 +169,12 @@ sequenceDiagram
     Pick-->>Scr: []
   else 選択あり
     Pick-->>Scr: PickedFile[]
-    Scr->>Tr: enqueueUploads(files)
+    Scr->>Tr: enqueueUploads(files, fileListStore.prefix)（送信先は表示中のフォルダ）
     Tr->>Tr: UploadTask を pending で追加 → pumpUploads()
     loop running が 2 件未満で、pending がある間
-      Tr->>S3: startUpload(bucket, task, onProgress)
+      Tr->>S3: startUpload(bucket, task.prefix, task.file, onProgress)（prefix は追加時に確定。再試行も同じフォルダへ送る）
       S3->>S3: blob = await (await fetch(uri)).blob()
-      S3->>Amp: uploadData({ path: 'files/{name}', data: blob, options: { bucket, contentType, onProgress } })
+      S3->>Amp: uploadData({ path: toObjectKey(prefix, name), data: blob, options: { bucket, contentType, onProgress } })
       Amp->>AWS: PutObject、または CreateMultipartUpload / UploadPart... / CompleteMultipartUpload
       S3-->>Tr: { cancel, result }（cancel ハンドルを保持）
     end
@@ -282,13 +289,13 @@ sequenceDiagram
     alt 書き込み失敗
       Set-->>Scr: throw → Snackbar MSG-E09（画面に留まる）
     else 成功
-      Scr->>List: fetch('initial')
+      Scr->>List: resetToRoot()、fetch('initial')
       Scr->>Scr: router.back()、Snackbar MSG-I02
     end
   end
 ```
 
-> 再取得のきっかけ: 設定保存後の再取得は設定画面（SCR-02）が行う。一覧画面（SCR-01）が自分で `fetch('initial')` を呼ぶのは、認証状態（`authStore.status`）が `initializing` 以外に変わったときだけとする（画面フォーカスのたびには再取得しない）。
+> 再取得のきっかけ: 設定保存後の再取得は設定画面（SCR-02）が行う。一覧画面（SCR-01）が自分で `resetToRoot()` と `fetch('initial')` を呼ぶのは、認証状態（`authStore.status`）が `initializing` 以外に変わったときだけとする（画面フォーカスのたびには再取得しない）。フォルダの移動による取得は `goTo` / `goUp` が行う。
 
 #### SEQ-08: 認証の期限切れ（F-10 の AUTH_EXPIRED）
 
@@ -389,10 +396,24 @@ flowchart TD
 ```mermaid
 classDiagram
   class FileItem {
+    +kind: 'file'
     +key: string
     +name: string
     +size: number
     +lastModified: Date
+  }
+  class FolderItem {
+    +kind: 'folder'
+    +key: string
+    +name: string
+  }
+  class ListEntry {
+    <<union>>
+    FolderItem | FileItem
+  }
+  class PathSegment {
+    +label: string
+    +prefix: string
   }
   class PickedFile {
     +uri: string
@@ -403,6 +424,7 @@ classDiagram
   class UploadTask {
     +id: string
     +file: PickedFile
+    +prefix: string
     +status: UploadStatus
     +progress: number
     +error: AppError|null
@@ -455,17 +477,22 @@ classDiagram
   }
   class fileListStore {
     +status: ListStatus
-    +items: FileItem[]
+    +prefix: string
+    +bucketName: string|null
+    +items: ListEntry[]
     +error: AppError|null
     -requestSeq: number
     -refetchPending: boolean
     +fetch(mode: FetchMode) Promise~void~
+    +goTo(prefix: string) Promise~void~
+    +goUp() Promise~void~
+    +resetToRoot() void
   }
   class transferStore {
     +uploads: UploadTask[]
     +downloads: DownloadTask[]
     +panelExpanded: boolean
-    +enqueueUploads(files: PickedFile[]) void
+    +enqueueUploads(files: PickedFile[], prefix: string) void
     +cancelUpload(id: string) void
     +retryUpload(id: string) void
     +clearUploads() void
@@ -490,8 +517,8 @@ classDiagram
   }
   class s3Service {
     +resolveBucket(status, settings, region) BucketRef|null
-    +listFiles(bucket: BucketRef) Promise~FileItem[]~
-    +startUpload(bucket, file, onProgress) UploadHandle
+    +listFolder(bucket: BucketRef, prefix: string) Promise~ListEntry[]~
+    +startUpload(bucket, prefix, file, onProgress) UploadHandle
     +getDownloadUrl(bucket, key) Promise~string~
   }
   class downloadService {
@@ -544,10 +571,12 @@ classDiagram
 | モジュール | 配置 | 責務 | 主な依存 |
 | --- | --- | --- | --- |
 | RootLayout | `src/app/_layout.tsx` | 起動処理（SEQ-01）、Provider（PaperProvider、テーマ）、Stack の定義、Snackbar の常駐表示 | amplifyConfig、各ストア、authService |
-| ListScreen | `src/app/index.tsx` | SCR-01。一覧、空状態、エラー状態、FAB、アップロード進捗パネル | fileListStore、transferStore、authStore |
+| ListScreen | `src/app/index.tsx` | SCR-01。パスバー、一覧（フォルダ行とファイル行）、空状態、エラー状態、FAB、アップロード進捗パネル。Android の戻るボタン（`BackHandler`）をルート以外で `goUp` に割り当てる。購読は `useFocusEffect` で行い、一覧画面がフォーカス中のときだけ有効にする（設定画面を開いている間に戻るボタンを奪わないため）。パスバーの先頭に出すバケット名は `fileListStore.bucketName` を使い、画面でバケットを決めない | fileListStore、transferStore、authStore |
 | SettingsScreen | `src/app/settings.tsx` | SCR-02。入力、検証、保存（SEQ-07） | settingsStore、transferStore、validateBucketName |
 | NotFoundScreen | `src/app/+not-found.tsx` | 未定義のディープリンクを `/` へリダイレクトする | expo-router |
-| HeaderBar | `src/components/HeaderBar.tsx` | タイトル、ログイン状態バッジ、メニューボタン | authStore |
+| HeaderBar | `src/components/HeaderBar.tsx` | 上へボタン（`onUp` が渡されたときだけ表示）、タイトル、ログイン状態バッジ、メニューボタン | authStore |
+| PathBar | `src/components/PathBar.tsx` | パスバー。`toPathSegments` の結果を横スクロールで並べ、末尾以外のタップで `onSelect(prefix)` を呼ぶ。先頭のラベルはバケット名 | s3Path |
+| FolderRow | `src/components/FolderRow.tsx` | フォルダ行（アイコン、名前、右向き矢印）。高さは `FILE_ROW_HEIGHT`。`React.memo` で包む | — |
 | FileRow | `src/components/FileRow.tsx` | 1 行の表示（名前、日時、サイズ、ダウンロード進捗）。`React.memo` で包む。`onPress` は任意で、渡されないときはタップ不可（ダウンロード機能の実装までは渡さない） | format |
 | ListStateView | `src/components/ListStateView.tsx` | 読み込み中、空、バケット未設定、エラーの表示と導線ボタン | messages |
 | MenuSheet | `src/components/MenuSheet.tsx` | MOD-01（ボトムシート。react-native-paper の `Modal` で実装） | authStore、transferStore、expo-application |
@@ -572,7 +601,7 @@ classDiagram
 | networkService | `src/services/networkService.ts` | 現在の接続状態の取得（`NetInfo.fetch()`） | NetInfo |
 | logger | `src/utils/logger.ts` | ログの出力（3-3） | — |
 | format | `src/utils/format.ts` | `formatDateTime`、`formatSize` | — |
-| s3Path | `src/utils/s3Path.ts` | `toObjectKey(name)`、`toDisplayName(key)`、`isFolderKey(key)`、`FILES_PREFIX` | — |
+| s3Path | `src/utils/s3Path.ts` | `ROOT_PREFIX`、`toObjectKey(prefix, name)`、`toDisplayName(key, prefix)`、`isFolderKey(key)`、`folderNameOf(prefix)`、`parentPrefix(prefix)`、`toPathSegments(prefix, rootLabel)` | — |
 | validateBucketName | `src/utils/validateBucketName.ts` | ACT-03 | — |
 | errors | `src/utils/errors.ts` | `AppError`、`classifyError`（ACT-02）、`toMessage(error)` | messages |
 | messages | `src/constants/messages.ts` | 5-3 のメッセージ定数 | — |
@@ -587,6 +616,10 @@ export type ListStatus = 'idle' | 'loading' | 'refreshing' | 'success' | 'error'
 export type FetchMode = 'initial' | 'refresh';
 export type UploadStatus = 'pending' | 'running' | 'done' | 'failed' | 'canceled';
 export type DownloadStatus = 'pending' | 'running';
+export interface FileItem { kind: 'file'; key: string; name: string; size: number; lastModified: Date }
+export interface FolderItem { kind: 'folder'; key: string; name: string } // key は末尾が '/' のパス
+export type ListEntry = FolderItem | FileItem;
+export interface PathSegment { label: string; prefix: string }
 export type AppErrorType =
   | 'NETWORK' | 'AUTH_EXPIRED' | 'ACCESS_DENIED' | 'BUCKET_NOT_FOUND' | 'OBJECT_NOT_FOUND'
   | 'CANCELED' | 'STORAGE_FULL' | 'STORAGE_PERMISSION_DENIED' | 'BUCKET_NOT_SET'
@@ -604,8 +637,11 @@ export type AuthEvent =
 export function resolveBucket(status: AuthStatus, s: BucketSettings, region: string): BucketRef | null;
 // signedIn → userBucket、それ以外 → guestBucket。空文字なら null。
 // region は呼び出し側（ストア）が getEnv().region を渡す（s3Service を env に依存させず、単体テストしやすくするため）
-export function listFiles(bucket: BucketRef): Promise<FileItem[]>;
-export function startUpload(bucket: BucketRef, file: PickedFile,
+export function listFolder(bucket: BucketRef, prefix: string): Promise<ListEntry[]>;
+// prefix はルートなら ''、それ以外は末尾が '/'。現在のフォルダ直下だけを返す
+export function sortEntries(entries: ListEntry[]): ListEntry[];
+// フォルダ（名前の昇順）→ ファイル（lastModified の降順、同時刻は名前の昇順）
+export function startUpload(bucket: BucketRef, prefix: string, file: PickedFile,
   onProgress: (ratio: number) => void): UploadHandle;
 export function getDownloadUrl(bucket: BucketRef, key: string): Promise<string>;
 
@@ -624,6 +660,16 @@ export type BucketNameError = 'REQUIRED' | 'LENGTH' | 'CHARSET' | 'FORMAT' | 'IP
 export function validateBucketName(raw: string):
   { ok: true; value: string } | { ok: false; error: BucketNameError };
 
+// src/utils/s3Path.ts
+export const ROOT_PREFIX = '';
+export function toObjectKey(prefix: string, name: string): string;  // prefix + name
+export function toDisplayName(key: string, prefix: string): string; // key が prefix で始まれば除く
+export function isFolderKey(key: string): boolean;                  // key.endsWith('/')
+export function folderNameOf(prefix: string): string;               // 'a/b/' → 'b'、'' → ''
+export function parentPrefix(prefix: string): string;               // 'a/b/' → 'a/'、'a/' → ''、'' → ''
+export function toPathSegments(prefix: string, rootLabel: string): PathSegment[];
+// 'a/b/' → [{ label: rootLabel, prefix: '' }, { label: 'a', prefix: 'a/' }, { label: 'b', prefix: 'a/b/' }]
+
 // src/utils/format.ts
 export function formatDateTime(d: Date): string; // 'YYYY/MM/DD HH:mm'（端末のタイムゾーン、ゼロ埋め）
 export function formatSize(bytes: number): string;
@@ -637,7 +683,7 @@ export function formatSize(bytes: number): string;
 | --- | --- | --- |
 | `classifyError` と `toMessage` | fileListStore、transferStore、authStore | エラーの分類と文言を 1 か所に集約する |
 | `resolveBucket` | fileListStore、transferStore | 認証状態から使用バケットを決める処理を 1 か所に集約する（基本設計 1-4） |
-| `s3Path` | s3Service、FileRow | `files/` の付与と除去を 1 か所に集約する（将来の O-07 への備え） |
+| `s3Path` | s3Service、fileListStore、PathBar | キーの組み立て・分解とフォルダのパス計算を 1 か所に集約する（将来の O-07 への備え） |
 | `ConfirmDialog` | MenuSheet、SettingsScreen | 確認ダイアログを共通化する |
 | `snackbarStore` | すべてのストアと画面 | 通知の発生源を問わず、表示を 1 か所で行う |
 
@@ -760,7 +806,7 @@ project-root/
 
 - Amplify、`expo-secure-store`、`react-native-blob-util`、AsyncStorage を、services/ 以外から import しない。
 - バケット名を、`resolveBucket` 以外で決めない。S3 の呼び出しで `options.bucket` を省略しない（Amplify の既定バケットに頼らない）。
-- S3 キーを、`s3Path` 以外で組み立てたり分解したりしない（`'files/' + name` の直書きは禁止）。
+- S3 キーやフォルダのパスを、`s3Path` 以外で組み立てたり分解したりしない（`prefix + name` や `split('/')` の直書きは禁止）。
 - トークンを AsyncStorage に保存しない（Amplify の既定の保存先を使わない）。
 - `console.*` を直接呼ばない。`logger` を使う（ESLint の `no-console` で検出する）。
 - `EXPO_PUBLIC_*` に、秘密情報（アクセスキー、クライアントシークレット）を置かない。
@@ -779,10 +825,12 @@ DB を持たないため、テーブル、インデックス、制約の定義�
 | 項目 | 値 |
 | --- | --- |
 | バケット | `resolveBucket` が返す `BucketRef`（バケット名は settingsStore、リージョンは `EXPO_PUBLIC_AWS_REGION`） |
-| 一覧のプレフィックス | `files/`（定数 `FILES_PREFIX`） |
-| オブジェクトキー | `toObjectKey(name)` = `FILES_PREFIX + name`。`name` は `PickedFile.name` をそのまま使う（正規化しない） |
-| 表示名 | `toDisplayName(key)` = `key.slice(FILES_PREFIX.length)` |
-| 除外するキー | `isFolderKey(key)` = `key.endsWith('/')`（`files/` 自体を含む） |
+| 一覧のプレフィックス | `fileListStore.prefix`。ルートは `ROOT_PREFIX`（`''`）、それ以外は末尾が `/` |
+| 区切り文字 | `/`（`subpathStrategy: { strategy: 'exclude' }`。Amplify の既定の区切り文字） |
+| フォルダ | `excludedSubpaths` の各要素（例: `a/b/`）を `{ kind: 'folder', key, name: folderNameOf(key) }` にする。`folderNameOf` が空文字（`a//` のように空の要素で終わるキー）のときは `name` に `key` を使う |
+| オブジェクトキー | `toObjectKey(prefix, name)` = `prefix + name`。`name` は `PickedFile.name` をそのまま使う（正規化しない） |
+| 表示名 | ファイル: `toDisplayName(key, prefix)` = `key.slice(prefix.length)`。フォルダ: `folderNameOf(key)` |
+| 除外するキー | `items` のうち `isFolderKey(key)`（現在のフォルダ自身 `prefix` を含む）。下の階層は `items` には含まれない |
 | Content-Type | `PickedFile.mimeType ?? 'application/octet-stream'` |
 | マルチパートの閾値 | 5 MB（Amplify の既定。アプリでは指定しない） |
 | 署名付き URL の有効期限 | 900 秒 |
@@ -853,7 +901,7 @@ Amplify の `KeyValueStorageInterface`（`setItem`、`getItem`、`removeItem`、
 
 | 定数名 | 値 | 用途 |
 | --- | --- | --- |
-| `FILES_PREFIX` | `'files/'` | S3 のプレフィックス |
+| `ROOT_PREFIX` | `''` | ルートのフォルダのパス（`s3Path` から再エクスポートする） |
 | `LIST_INITIAL_RENDER` | 50 | FlatList の `initialNumToRender` と `maxToRenderPerBatch` |
 | `UPLOAD_CONCURRENCY` | 2 | アップロードの同時実行数 |
 | `DOWNLOAD_CONCURRENCY` | 1 | ダウンロードの同時実行数 |
@@ -881,7 +929,7 @@ Amplify の `KeyValueStorageInterface`（`setItem`、`getItem`、`removeItem`、
 | コード値 | 画面の表示 |
 | --- | --- |
 | `idle` | なし（取得前） |
-| `loading` | 中央のインジケーター（初回取得、バケットや認証の変更後） |
+| `loading` | 中央のインジケーター（初回取得、フォルダの移動、バケットや認証の変更後） |
 | `refreshing` | 既存の一覧と RefreshControl（プル、アップロード完了後） |
 | `success` | 一覧（0 件なら MSG-I03） |
 | `error` | ListStateView（エラーの種類に応じた文言と導線） |
@@ -958,7 +1006,11 @@ Jest と Maestro で共用する。形式は `<画面>-<要素>`。
 | --- | --- |
 | `list-header-badge` | ログイン状態バッジ |
 | `list-menu-button` | メニューボタン |
+| `list-up-button` | 上へボタン（ヘッダー） |
+| `list-path-bar` | パスバー |
+| `list-path-segment-{index}` | パスバーの要素（`{index}` は 0 始まり。0 がルート） |
 | `list-flatlist` | ファイル一覧 |
+| `list-folder-{name}` | フォルダ行（`{name}` はフォルダ名） |
 | `list-row-{name}` | ファイル行（`{name}` は表示名） |
 | `list-row-progress-{name}` | 行内の進捗バー |
 | `list-state-message` | 空、未設定、エラーの文言 |
@@ -1033,7 +1085,7 @@ cognitoUserPoolsTokenProvider.setKeyValueStorage(authStorage);
 | 接続先 | `https://{bucket}.s3.{region}.amazonaws.com` |
 | 操作 | ListObjectsV2、HeadObject、GetObject（署名付き URL）、PutObject、マルチパート一式、AbortMultipartUpload |
 | 操作方法 | Amplify v6 の `list`、`getUrl`、`uploadData`。ファイル本体の取得は `react-native-blob-util` |
-| データ形式 | 一覧: `{ items: { path, size, lastModified }[] }`。本体: バイナリ |
+| データ形式 | 一覧: `{ items: { path, size, lastModified }[], excludedSubpaths?: string[] }`。本体: バイナリ |
 | 認証 | Cognito の一時資格情報による SigV4 署名。署名付き URL は有効期限 900 秒 |
 | 権限 | 基本設計の付録 A のとおり |
 
@@ -1064,4 +1116,4 @@ cognitoUserPoolsTokenProvider.setKeyValueStorage(authStorage);
 | 総合 | Maestro（Android エミュレータ、実機） | 要件 F-01〜F-10 を利用者の視点で確認する | CI では、ゲストで操作できるフロー（一覧、ダウンロード、設定）を実行する。ログインが必要なフローは `login` タグを付け、手動で実行する。iOS と性能テストは対象外 |
 
 - **カバレッジ**: 目標は utils/ で 90% 以上、stores/ と services/ で 80% 以上とする（CI では計測だけ行い、未達でも失敗にはしない）。
-- **テストデータ**: テスト用バケットの `files/` に、E2E 用のファイル（小 1 KB、中 6 MB、日本語名）を事前に配置する。
+- **テストデータ**: テスト用バケットのルートに E2E 用のファイル（小 1 KB、中 6 MB、日本語名）を、フォルダ `docs/`（ファイル 1 件）と `docs/sub/`（ファイル 1 件）、空のフォルダ `empty/`（キー `empty/` の空オブジェクト）を事前に配置する。

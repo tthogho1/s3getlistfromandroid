@@ -9,6 +9,7 @@ import {
   listArgs,
   listBuckets,
   mocks,
+  rowNames,
   s3Item,
   seedRawSettings,
   seedSettings,
@@ -43,8 +44,10 @@ describe('BOOT 起動（_layout ↔ ストア ↔ サービス）', () => {
     // 一覧取得はゲスト用バケットで 1 回
     expect(mocks.list).toHaveBeenCalledTimes(1);
     expect(listBuckets()).toEqual(['bucket-a-test']);
+    expect(listArgs()[0]?.path).toBe('');
 
     expect(app.screen.getByText(LABELS.badgeGuest)).toBeTruthy();
+    expect(rowNames(app)).toHaveLength(3);
     expect(app.screen.getByText('b.txt')).toBeTruthy();
     expect(app.screen.getByText('c.txt')).toBeTruthy();
   });

@@ -46,6 +46,8 @@ export default function SettingsScreen() {
       setSaving(false);
       return;
     }
+    // バケットが変わりうるのでルートから取得し直す（SEQ-07）
+    useFileListStore.getState().resetToRoot();
     void useFileListStore.getState().fetch('initial');
     router.back();
     useSnackbarStore.getState().show({ text: msg('MSG-I02') });

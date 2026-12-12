@@ -22,10 +22,27 @@ export type AppErrorType =
   | 'UNKNOWN';
 
 export interface FileItem {
+  kind: 'file';
   key: string;
   name: string;
   size: number;
   lastModified: Date;
+}
+
+/** 現在のフォルダ直下のフォルダ。key は末尾が '/' のパス（例: 'a/b/'） */
+export interface FolderItem {
+  kind: 'folder';
+  key: string;
+  name: string;
+}
+
+/** 一覧の 1 行。kind でフォルダ行とファイル行を描き分ける */
+export type ListEntry = FolderItem | FileItem;
+
+/** パスバーの 1 要素。prefix はその階層のフォルダのパス（ルートは ''） */
+export interface PathSegment {
+  label: string;
+  prefix: string;
 }
 
 export interface BucketSettings {

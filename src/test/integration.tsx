@@ -45,6 +45,17 @@ export const mocks = {
   randomUUID: jest.fn(),
 };
 
+/**
+ * react-native の BackHandler の代替。jest 上のプラットフォームでは hardwareBackPress の経路が
+ * 信頼できないため、登録されたハンドラを本ファイルで保持し、pressHardwareBack で呼び出す。
+ * 実機と同じく、後から登録されたハンドラから順に呼び、真を返したものが操作を消費する。
+ */
+type BackHandlerFn = () => boolean | null | undefined;
+const backHandlers: BackHandlerFn[] = [];
+
+/** 登録されている hardwareBackPress ハンドラの数 */
+export const backHandlerCount = (): number => backHandlers.length;
+
 export const appInfo: { version: string | null; build: string | null } = {
   version: '1.0.0',
   build: '7',
@@ -85,6 +96,8 @@ function resetMocks(): void {
     uuid += 1;
     return `00000000-0000-4000-8000-${String(uuid).padStart(12, '0')}`;
   });
+
+  backHandlers.length = 0;
 
   appInfo.version = '1.0.0';
   appInfo.build = '7';
@@ -127,6 +140,21 @@ jest.doMock('expo-application', () => ({
   },
 }));
 jest.doMock('expo-status-bar', () => ({ StatusBar: () => null }));
+jest.doMock('react-native/Libraries/Utilities/BackHandler', () => ({
+  __esModule: true,
+  default: {
+    exitApp: jest.fn(),
+    addEventListener: (_event: string, handler: BackHandlerFn) => {
+      if (!backHandlers.includes(handler)) backHandlers.push(handler);
+      return {
+        remove: () => {
+          const i = backHandlers.indexOf(handler);
+          if (i >= 0) backHandlers.splice(i, 1);
+        },
+      };
+    },
+  },
+}));
 jest.doMock('expo-router', () => require('./integrationRouter'));
 
 // ---------------------------------------------------------------------------
@@ -280,7 +308,7 @@ export function seedRawSettings(raw: string): void {
 /** Amplify Storage `list` の応答 1 件（実応答の形: path, size, lastModified: Date） */
 export function s3Item(name: string, o: { size?: number; lastModified?: Date } = {}) {
   return {
-    path: name.endsWith('/') && name.startsWith('files/') ? name : `files/${name}`,
+    path: name,
     size: o.size ?? 100,
     lastModified: o.lastModified ?? new Date(2025, 0, 1, 0, 0),
   };
@@ -304,7 +332,11 @@ export function deferred<T>() {
 
 export interface ListArgs {
   path: string;
-  options: { listAll: boolean; bucket: { bucketName: string; region: string } };
+  options: {
+    listAll: boolean;
+    bucket: { bucketName: string; region: string };
+    subpathStrategy?: { strategy: string };
+  };
 }
 
 export const listArgs = (): ListArgs[] => mocks.list.mock.calls.map((c) => c[0] as ListArgs);
@@ -313,6 +345,36 @@ export const listBuckets = (): string[] => listArgs().map((a) => a.options.bucke
 // ---------------------------------------------------------------------------
 // 画面操作
 // ---------------------------------------------------------------------------
+
+export interface FolderResponse {
+  items: ReturnType<typeof s3Item>[];
+  excludedSubpaths?: string[];
+}
+/** バケット名 -> path -> 応答。未定義の path は 0 件を返す */
+export type ListTree = Record<string, Record<string, FolderResponse>>;
+
+/**
+ * list のモックを、バケットと path ごとの応答表にする。
+ * hook が値を返したときはそれを優先する（保留・失敗の差し込み用。undefined なら応答表に従う）。
+ */
+export function mockListTree(
+  tree: ListTree,
+  hook?: (path: string, bucketName: string) => Promise<FolderResponse> | undefined,
+): void {
+  mocks.list.mockImplementation(async (args: ListArgs) => {
+    const bucketName = args.options.bucket.bucketName;
+    const hooked = hook?.(args.path, bucketName);
+    if (hooked) return hooked;
+    return tree[bucketName]?.[args.path] ?? { items: [] };
+  });
+}
+
+/** 一覧に出ているフォルダ行・ファイル行の表示名（表示順） */
+export function entryNames(app: App): string[] {
+  return app.screen
+    .queryAllByTestId(/^list-(folder|row)-(?!progress-)/)
+    .map((e) => String(e.props.testID).replace(/^list-(folder|row)-/, ''));
+}
 
 /** 一覧に出ている行の表示名（表示順） */
 export function rowNames(app: App): string[] {
@@ -361,6 +423,33 @@ export async function emitAppState(app: App, state: 'active' | 'background'): Pr
   await app.rtl.act(() => {
     DeviceEventEmitter.emit('appStateDidChange', { app_state: state });
   });
+}
+
+/**
+ * Android の戻るボタンを押す。登録済みのハンドラを後ろから呼び、真を返したものがあれば true（消費）を返す。
+ * 誰も消費しなければ false（OS 既定の動作に任される）
+ */
+export async function pressHardwareBack(app: App): Promise<boolean> {
+  let consumed = false;
+  await app.rtl.act(async () => {
+    for (const h of [...backHandlers].reverse()) {
+      if (h()) {
+        consumed = true;
+        return;
+      }
+    }
+  });
+  return consumed;
+}
+
+/** パスバーの各要素（先頭から）のタップ。index 0 がバケット名 */
+export async function pressPathSegment(app: App, index: number): Promise<void> {
+  await press(app, `list-path-segment-${index}`);
+}
+
+/** フォルダ行のタップ */
+export async function openFolderRow(app: App, name: string): Promise<void> {
+  await press(app, `list-folder-${name}`);
 }
 
 /** 一覧のプル・トゥ・リフレッシュ */

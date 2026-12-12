@@ -3,7 +3,11 @@
 export const TEST_IDS = {
   listHeaderBadge: 'list-header-badge',
   listMenuButton: 'list-menu-button',
+  listUpButton: 'list-up-button',
+  listPathBar: 'list-path-bar',
+  listPathSegment: (index: number) => `list-path-segment-${index}`,
   listFlatList: 'list-flatlist',
+  listFolderRow: (name: string) => `list-folder-${name}`,
   listRow: (name: string) => `list-row-${name}`,
   listRowProgress: (name: string) => `list-row-progress-${name}`,
   listStateMessage: 'list-state-message',

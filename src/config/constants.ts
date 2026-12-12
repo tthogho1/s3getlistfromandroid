@@ -1,6 +1,7 @@
 // 固定のパラメータ（詳細設計 5-1）
 
-export const FILES_PREFIX = 'files/';
+/** ルートのフォルダのパス */
+export const ROOT_PREFIX = '';
 export const LIST_INITIAL_RENDER = 50;
 export const UPLOAD_CONCURRENCY = 2;
 export const DOWNLOAD_CONCURRENCY = 1;

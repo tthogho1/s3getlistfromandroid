@@ -2,22 +2,23 @@
 
 ## テスト方針
 
-- 対象: `useFileListStore.fetch(mode)` と状態 `status` / `items` / `error`（詳細設計 SEQ-02、5-2 ListStatus、3-2-1、3-2-3、要件 F-04・F-10）。
+- 対象: `useFileListStore` の `fetch(mode)`、`goTo(prefix)`、`goUp()`、`resetToRoot()` と、状態 `status` / `prefix` / `bucketName` / `items` / `error`（詳細設計 SEQ-02、2-1 fileListStore、5-2 ListStatus、3-2-1、3-2-3、要件 F-04・F-10・フォルダ閲覧）。
 - 外部依存のモック
-  - `@/services/s3Service`: `listFiles` を `jest.fn` に差し替える（`resolveBucket` は実物を使い、認証状態とバケット設定からの決定まで含めて確認する）。
+  - `@/services/s3Service`: `listFolder` を `jest.fn` に差し替える（`resolveBucket` は実物を使い、認証状態とバケット設定からの決定まで含めて確認する）。
   - `@/services/networkService`: `isConnected` を `jest.fn`（既定 `true`）。
   - `@/config/env`: `getEnv` が `{ region: 'ap-northeast-1' }` を返す。
   - `expo-crypto`: `randomUUID` が固定値（`'op-1'`、`'op-2'`…）を順に返す。
   - `@/utils/logger`: `logger.debug / warn / error` と `stackOf` を `jest.fn` にする（`stackOf` は固定値を返す）。
-  - `authStore` と `settingsStore` は実物を使い、`setState` で状態を設定する。
-- 古い結果の破棄（`requestSeq`）は、`listFiles` の Promise をテスト側で解決順を制御できる deferred にして検証する。固定時間の待機は使わない。
-- 各テストの前に、`__resetRequestSeq()`、`useFileListStore.setState({ status: 'idle', items: [], error: null })`、`useAuthStore.setState({ status: 'guest', email: null })`、`useSettingsStore.setState({ guestBucket: 'guest-bucket', userBucket: 'user-bucket' })`、`jest.clearAllMocks()` を実行する（順序依存の排除）。
-- 実 S3 との連携、画面の再取得の契機は結合テスト以降に委ねる。
+  - `authStore` と `settingsStore` は実物を使い、`setState` で状態を設定する。`@/utils/s3Path` は実物（`parentPrefix`、`ROOT_PREFIX`）を使う。
+- 古い結果の破棄（`requestSeq`）は、`listFolder` の Promise をテスト側で解決順を制御できる deferred にして検証する。固定時間の待機は使わない。
+- 各テストの前に、`__resetRequestSeq()`、`useFileListStore.setState({ status: 'idle', prefix: '', bucketName: null, items: [], error: null })`、`useAuthStore.setState({ status: 'guest', email: null })`、`useSettingsStore.setState({ guestBucket: 'guest-bucket', userBucket: 'user-bucket' })`、`jest.clearAllMocks()` を実行する（順序依存の排除）。
+- 実 S3 との連携、画面の再取得の契機（バケット・認証変更時に `resetToRoot` → `fetch` の順で呼ぶこと）は結合テスト以降に委ねる。
+- 旧 API（`listFiles`）は廃止。`listFolder(bucket, prefix)` への置き換えに伴い、UT-LIST-001〜028 の前提・期待結果を更新し、UT-LIST-029 以降を追加した。
 - 実行手段は `jest`。
 
 ## テストデータ方針
 
-- ファイルは `{ key: 'files/a.txt', name: 'a.txt', size: 10, lastModified: new Date('2026-12-01T00:00:00Z') }` などのダミー。
+- ファイルは `{ kind: 'file', key: 'a.txt', name: 'a.txt', size: 10, lastModified: new Date('2026-12-01T00:00:00Z') }`、フォルダは `{ kind: 'folder', key: 'docs/', name: 'docs' }` などのダミー。
 - 例外は `{ name, message, $metadata: { requestId: 'REQ-TEST-001' } }` 形式の架空のもの。
 
 ## テストケース一覧
@@ -30,13 +31,13 @@
 - **理由**: -
 
 ### 概要
-取得前は `idle`。
+取得前は `idle`、ルート、バケット名なし。
 ### 前提条件
 ストアを初期化した直後。
 ### 入力
 `getState()`
 ### 期待結果
-`status === 'idle'`、`items` が空、`error === null`。
+`status === 'idle'`、`prefix === ''`、`bucketName === null`、`items` が空、`error === null`。
 
 ## UT-LIST-002 initial 取得の成功
 
@@ -48,7 +49,7 @@
 ### 概要
 `idle → loading → success`。
 ### 前提条件
-`listFiles` が 2 件の FileItem を返す（deferred で制御）。
+`listFolder` が 2 件の ListEntry を返す（deferred で制御）。
 ### 入力
 `const p = fetch('initial')` → 途中の状態確認 → deferred を resolve → `await p`
 ### 期待結果
@@ -64,7 +65,7 @@
 ### 概要
 プル更新中は既存の一覧を消さない。
 ### 前提条件
-`status: 'success'`、`items` に 1 件。`listFiles` は deferred。
+`status: 'success'`、`items` に 1 件。`listFolder` は deferred。
 ### 入力
 `const p = fetch('refresh')`
 ### 期待結果
@@ -80,7 +81,7 @@
 ### 概要
 0 件は success（空表示は画面側）。
 ### 前提条件
-`listFiles` が `[]` を返す。
+`listFolder` が `[]` を返す。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -94,13 +95,13 @@
 - **理由**: -
 
 ### 概要
-使用バケットの決定と region の受け渡し。
+使用バケットの決定、region の受け渡し、現在のフォルダ（ルート）の受け渡し。
 ### 前提条件
-`authStore.status = 'guest'`、`guestBucket='guest-bucket'`、`userBucket='user-bucket'`。
+`authStore.status = 'guest'`、`guestBucket='guest-bucket'`、`userBucket='user-bucket'`、`prefix === ''`。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`listFiles` が 1 回、`{ bucketName: 'guest-bucket', region: 'ap-northeast-1' }` で呼ばれる。
+`listFolder` が 1 回、`({ bucketName: 'guest-bucket', region: 'ap-northeast-1' }, '')` で呼ばれる。
 
 ## UT-LIST-006 signedIn はログインユーザー用バケットで取得
 
@@ -116,7 +117,7 @@
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`listFiles` が `{ bucketName: 'user-bucket', region: 'ap-northeast-1' }` で呼ばれる。
+`listFolder` が `({ bucketName: 'user-bucket', region: 'ap-northeast-1' }, '')` で呼ばれる。
 
 ## UT-LIST-007 initializing もゲスト用バケットで取得
 
@@ -132,7 +133,7 @@
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`listFiles` が `guest-bucket` で呼ばれる。
+`listFolder` が `guest-bucket` で呼ばれる。
 
 ## UT-LIST-008 バケット未設定 → bucketNotSet
 
@@ -148,7 +149,7 @@
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`status === 'bucketNotSet'`、`items` が空、`error` が `AppError`（`type === 'BUCKET_NOT_SET'`）。`listFiles` と `isConnected` は呼ばれない。`loading` を経由しない。
+`status === 'bucketNotSet'`、`items` が空、`error` が `AppError`（`type === 'BUCKET_NOT_SET'`）。`listFolder` と `isConnected` は呼ばれない。`loading` を経由しない。
 
 ## UT-LIST-009 バケット未設定では既存の一覧を消す
 
@@ -180,7 +181,7 @@
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`status === 'bucketNotSet'`、`listFiles` は呼ばれない。
+`status === 'bucketNotSet'`、`listFolder` は呼ばれない。
 
 ## UT-LIST-011 失敗 → error（items は空）
 
@@ -192,7 +193,7 @@
 ### 概要
 古い一覧を残さず、分類済みの AppError を保持する。
 ### 前提条件
-`status: 'success'`、`items` に 1 件。`listFiles` が `{ name: 'AccessDenied', message: 'denied' }` で reject。`isConnected` が `true`。
+`status: 'success'`、`items` に 1 件。`listFolder` が `{ name: 'AccessDenied', message: 'denied' }` で reject。`isConnected` が `true`。
 ### 入力
 `await fetch('refresh')`
 ### 期待結果
@@ -208,7 +209,7 @@
 ### 概要
 `classifyError` が呼ばれ、各種別が `error.type` に入る。
 ### 前提条件
-`isConnected` が `true`。`listFiles` が次の例外で reject（each）。
+`isConnected` が `true`。`listFolder` が次の例外で reject（each）。
 ### 入力
 `{ name: 'NotAuthorizedException' }`、`{ name: 'NoSuchBucket' }`、`{ name: 'AccessDenied' }`、`{ name: 'Foo', $metadata: { httpStatusCode: 404 } }`、`{ name: 'Foo' }`
 ### 期待結果
@@ -224,7 +225,7 @@
 ### 概要
 `isConnected()` の結果が分類に渡される。
 ### 前提条件
-`isConnected` が `false`。`listFiles` が `{ name: 'Foo' }` で reject。
+`isConnected` が `false`。`listFolder` が `{ name: 'Foo' }` で reject。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -240,7 +241,7 @@
 ### 概要
 null は未接続とみなさない。
 ### 前提条件
-`isConnected` が `null`。`listFiles` が `{ name: 'Foo' }` で reject。
+`isConnected` が `null`。`listFolder` が `{ name: 'Foo' }` で reject。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -256,11 +257,11 @@ null は未接続とみなさない。
 ### 概要
 NETWORK、AUTH_EXPIRED、ACCESS_DENIED などは ERROR にしない（設計 3-2-3）。
 ### 前提条件
-`listFiles` が `{ name: 'AccessDenied', $metadata: { requestId: 'REQ-TEST-001' } }` で reject。UUID は `'op-1'`。
+`listFolder` が `{ name: 'AccessDenied', $metadata: { requestId: 'REQ-TEST-001' } }` で reject。UUID は `'op-1'`。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`logger.warn` が 1 回、メッセージ `'一覧の取得に失敗しました'`、ctx が `{ opId: 'op-1', event: 'list.failed', errorType: 'ACCESS_DENIED', errorCode: 'AccessDenied', awsRequestId: 'REQ-TEST-001' }`。`logger.error` は呼ばれない。
+`logger.warn` が 1 回、メッセージ `'一覧の取得に失敗しました'`、ctx が `{ opId: 'op-1', event: 'list.failed', errorType: 'ACCESS_DENIED', errorCode: 'AccessDenied', awsRequestId: 'REQ-TEST-001' }`。`logger.error` は呼ばれない。ctx にフォルダのパス・バケット名を含まない。
 
 ## UT-LIST-016 UNKNOWN は ERROR ログ（stack 付き）
 
@@ -272,7 +273,7 @@ NETWORK、AUTH_EXPIRED、ACCESS_DENIED などは ERROR にしない（設計 3-2
 ### 概要
 想定外の失敗は ERROR で、stack を含む。
 ### 前提条件
-`listFiles` が `{ name: 'InternalError', $metadata: { requestId: 'REQ-TEST-002' } }` で reject。`stackOf` は `'STACK'` を返す。
+`listFolder` が `{ name: 'InternalError', $metadata: { requestId: 'REQ-TEST-002' } }` で reject。`stackOf` は `'STACK'` を返す。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -288,7 +289,7 @@ NETWORK、AUTH_EXPIRED、ACCESS_DENIED などは ERROR にしない（設計 3-2
 ### 概要
 requestId の無い例外のログ。
 ### 前提条件
-`listFiles` が `'string error'`（Error でない値）で reject。
+`listFolder` が `'string error'`（Error でない値）で reject。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -304,11 +305,11 @@ requestId の無い例外のログ。
 ### 概要
 一覧取得の成功時にログを 1 件出す。
 ### 前提条件
-`listFiles` が 3 件を返す。UUID は `'op-1'`。
+`listFolder` が 3 件を返す。UUID は `'op-1'`。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
-`logger.debug` が 1 回、ctx が `{ opId: 'op-1', event: 'list.fetched', count: 3 }`。ctx にファイル名・バケット名を含まない。
+`logger.debug` が 1 回、ctx が `{ opId: 'op-1', event: 'list.fetched', count: 3 }`。ctx にファイル名・フォルダ名・バケット名・prefix を含まない。
 
 ## UT-LIST-019 操作ごとに新しい opId を採番
 
@@ -336,7 +337,7 @@ requestId の無い例外のログ。
 ### 概要
 再試行ボタン相当（`fetch('initial')`）の再実行で error が解消される。
 ### 前提条件
-1 回目 `listFiles` が reject（`status: 'error'`、`error` 設定済み）、2 回目は deferred で成功。
+1 回目 `listFolder` が reject（`status: 'error'`、`error` 設定済み）、2 回目は deferred で成功。
 ### 入力
 `const p = fetch('initial')`
 ### 期待結果
@@ -352,7 +353,7 @@ requestId の無い例外のログ。
 ### 概要
 バケット設定後の再取得で bucketNotSet が解消される。
 ### 前提条件
-`status: 'bucketNotSet'`、`error` 設定済み。`guestBucket` を `'guest-bucket'` に更新。`listFiles` が成功。
+`status: 'bucketNotSet'`、`error` 設定済み。`guestBucket` を `'guest-bucket'` に更新。`listFolder` が成功。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -368,7 +369,7 @@ requestId の無い例外のログ。
 ### 概要
 要求 A（古い）より要求 B（新しい）が先に完了し、その後 A が完了しても B の結果が残る。
 ### 前提条件
-`listFiles` が呼び出しごとの deferred（A、B）を返す。
+`listFolder` が呼び出しごとの deferred（A、B）を返す。
 ### 入力
 `pA = fetch('initial')`、`pB = fetch('refresh')` → B を `[itemB]` で resolve → A を `[itemA]` で resolve → 両方 await
 ### 期待結果
@@ -448,7 +449,7 @@ B 完了後および A 完了後とも `status === 'bucketNotSet'`、`items` が
 ### 概要
 成功時は不要な接続確認をしない。
 ### 前提条件
-`listFiles` が成功。
+`listFolder` が成功。
 ### 入力
 `await fetch('initial')`
 ### 期待結果
@@ -464,8 +465,216 @@ B 完了後および A 完了後とも `status === 'bucketNotSet'`、`items` が
 ### 概要
 `classifyError` に渡す接続確認（非同期）の待機中に新しい要求が開始されても、古い要求のエラーは反映されない。
 ### 前提条件
-`isConnected` が deferred を返す。`listFiles` の 1 回目は reject、2 回目は deferred。
+`isConnected` が deferred を返す。`listFolder` の 1 回目は reject、2 回目は deferred。
 ### 入力
 `pA = fetch('initial')`（reject 済みで接続確認待ち）→ `pB = fetch('initial')` → 接続確認を resolve(`true`) → `await pA`
 ### 期待結果
 A 完了時点で `status` は `error` にならず（B の `loading` のまま）、`logger.warn` / `logger.error` は呼ばれない。
+
+## UT-LIST-029 現在のフォルダ内の取得は prefix を listFolder に渡す
+
+- **ID**: UT-LIST-029
+- **観点**: 正常値
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+`prefix` が設定済みの状態の `fetch` は、そのフォルダを取得する（`refresh` でも同じ）。
+### 前提条件
+`prefix: 'docs/sub/'`、`guest` 認証。
+### 入力
+`await fetch('initial')`、`await fetch('refresh')`
+### 期待結果
+`listFolder` の 2 回の呼び出しとも第 2 引数が `'docs/sub/'`。`prefix` は変化しない。
+
+## UT-LIST-030 fetch で bucketName が設定される
+
+- **ID**: UT-LIST-030
+- **観点**: 状態遷移
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+取得開始時（loading 中）にパスバー表示用のバケット名が入り、認証状態に応じたバケットになる。
+### 前提条件
+`bucketName === null`。`listFolder` は deferred。`guest` と `signedIn` の each。
+### 入力
+`const p = fetch('initial')` → 途中確認 → resolve → `await p`
+### 期待結果
+途中・完了後とも `bucketName` が guest は `'guest-bucket'`、signedIn は `'user-bucket'`。取得が失敗（reject）しても `bucketName` は保持される。
+
+## UT-LIST-031 バケット未設定では bucketName が null になる
+
+- **ID**: UT-LIST-031
+- **観点**: NULL/None処理
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+以前のバケット名を残さない。
+### 前提条件
+`bucketName: 'guest-bucket'`、`guestBucket=''`。
+### 入力
+`await fetch('initial')`
+### 期待結果
+`status === 'bucketNotSet'`、`bucketName === null`。
+
+## UT-LIST-032 goTo は prefix を更新し一覧を消して取得する
+
+- **ID**: UT-LIST-032
+- **観点**: 状態遷移
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+フォルダへ移動すると、前のフォルダの一覧を残さず loading にして新しい prefix で取得する。
+### 前提条件
+`prefix: ''`、`status: 'success'`、`items` に 2 件。`listFolder` は deferred。
+### 入力
+`const p = goTo('docs/')` → 途中確認 → deferred を `[entryX]` で resolve → `await p`
+### 期待結果
+途中: `prefix === 'docs/'`、`items` が空、`status === 'loading'`、`error === null`。`listFolder` が `(bucket, 'docs/')` で 1 回呼ばれる。完了後: `status === 'success'`、`items === [entryX]`。
+
+## UT-LIST-033 goTo は日本語・深い階層でもそのまま渡す
+
+- **ID**: UT-LIST-033
+- **観点**: 文字コード・特殊文字
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+prefix を加工せず保持・伝達する。
+### 前提条件
+`listFolder` が `[]` を返す。
+### 入力
+`await goTo('資料/報告 書(1)/2026/')`
+### 期待結果
+`prefix === '資料/報告 書(1)/2026/'`。`listFolder` の第 2 引数が同じ値。
+
+## UT-LIST-034 goTo 先の取得失敗
+
+- **ID**: UT-LIST-034
+- **観点**: 例外ハンドリング
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+移動先の取得が失敗しても、prefix は移動先のまま error になる（画面は再試行できる。再試行は同じ prefix を取得する）。
+### 前提条件
+`listFolder` が `{ name: 'AccessDenied' }` で reject。`isConnected` が `true`。その後 2 回目は成功。
+### 入力
+`await goTo('docs/')`、続けて `await fetch('initial')`
+### 期待結果
+1 回目後: `status === 'error'`、`prefix === 'docs/'`、`items` が空、`error.type === 'ACCESS_DENIED'`。2 回目: `listFolder` が `'docs/'` で再度呼ばれ、`status === 'success'`。
+
+## UT-LIST-035 goUp は親フォルダへ移動して取得する
+
+- **ID**: UT-LIST-035
+- **観点**: 条件分岐
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+2 階層からは 1 階層上、1 階層からはルートへ。
+### 前提条件
+`prefix: 'a/b/'`。`listFolder` が `[]` を返す。
+### 入力
+`await goUp()`、続けて `await goUp()`
+### 期待結果
+1 回目後: `prefix === 'a/'`、`listFolder` が `'a/'` で呼ばれる。2 回目後: `prefix === ''`、`listFolder` が `''` で呼ばれる。
+
+## UT-LIST-036 ルートでの goUp は何もしない
+
+- **ID**: UT-LIST-036
+- **観点**: 境界値
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+ルートでは取得も状態変更も起きない。
+### 前提条件
+`prefix: ''`、`status: 'success'`、`items` に 1 件。
+### 入力
+`await goUp()`
+### 期待結果
+`prefix === ''`、`status === 'success'`、`items` は変化なし。`listFolder` と `randomUUID` は呼ばれない。
+
+## UT-LIST-037 resetToRoot は prefix だけをルートに戻す
+
+- **ID**: UT-LIST-037
+- **観点**: 状態遷移
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+取得は行わない（呼び出し側が続けて `fetch` する）。
+### 前提条件
+`prefix: 'a/b/'`、`status: 'success'`、`items` に 1 件、`bucketName: 'guest-bucket'`。
+### 入力
+`resetToRoot()`
+### 期待結果
+`prefix === ''`。`listFolder` は呼ばれない。`status`、`items`、`bucketName` は変化なし。ルートで呼んでも `prefix === ''` のまま（冪等）。
+
+## UT-LIST-038 resetToRoot → fetch で新しいバケットのルートを取得する
+
+- **ID**: UT-LIST-038
+- **観点**: 組み合わせ
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+バケット・認証の変更時の呼び出し順（設計 SEQ-02）で、前のバケットの階層を引き継がない。
+### 前提条件
+`prefix: 'a/b/'`、`authStatus='signedIn'` に変更済み。
+### 入力
+`resetToRoot()` → `await fetch('initial')`
+### 期待結果
+`listFolder` が `({ bucketName: 'user-bucket', region: 'ap-northeast-1' }, '')` で呼ばれる。
+
+## UT-LIST-039 goTo 中の古いフォルダの取得結果は破棄される
+
+- **ID**: UT-LIST-039
+- **観点**: 非同期処理
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+フォルダ A の取得が未完了のうちに別フォルダ B へ移動した場合、A の結果が B の一覧として表示されない。
+### 前提条件
+`listFolder` が呼び出しごとの deferred（A、B）を返す。
+### 入力
+`pA = goTo('a/')` → `pB = goTo('b/')` → B を `[itemB]` で resolve → A を `[itemA]` で resolve → 両方 await
+### 期待結果
+最終 `prefix === 'b/'`、`status === 'success'`、`items === [itemB]`。A が先に完了する順（A を resolve して await → 状態確認 → B を resolve）では、A 完了直後は `items` が空・`status === 'loading'` で、完了後に `[itemB]`。
+
+## UT-LIST-040 goTo 中の古いフォルダの取得失敗は破棄される
+
+- **ID**: UT-LIST-040
+- **観点**: 非同期処理
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+古いフォルダの例外が、移動先の状態にもログにも反映されない。
+### 前提条件
+UT-LIST-039 と同じ deferred。
+### 入力
+`pA = goTo('a/')` → `pB = goTo('b/')` → B を `[itemB]` で resolve → A を `{ name: 'AccessDenied' }` で reject → 両方 await
+### 期待結果
+最終 `prefix === 'b/'`、`status === 'success'`、`items === [itemB]`、`error === null`。`logger.warn` / `logger.error` は呼ばれない。
+
+## UT-LIST-041 goUp 中の取得も最新のみ反映される
+
+- **ID**: UT-LIST-041
+- **観点**: 非同期処理
+- **実行手段**: jest
+- **理由**: -
+
+### 概要
+`goUp` を連続で呼んでも、最後の移動先の一覧だけが残る。
+### 前提条件
+`prefix: 'a/b/'`。`listFolder` が呼び出しごとの deferred（A、B）を返す。
+### 入力
+`pA = goUp()`（`'a/'` へ）→ `pB = goUp()`（`''` へ）→ B を `[itemB]` で resolve → A を `[itemA]` で resolve → 両方 await
+### 期待結果
+最終 `prefix === ''`、`items === [itemB]`、`status === 'success'`。

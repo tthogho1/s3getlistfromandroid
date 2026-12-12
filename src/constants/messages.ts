@@ -47,6 +47,7 @@ export const LABELS = {
   badgeGuest: 'ゲスト',
   badgeSignedIn: 'ログイン中',
   menu: 'メニュー',
+  up: '上のフォルダへ',
   menuSettings: 'バケット設定',
   settingsTitle: 'バケット設定',
   guestBucket: 'ゲスト用バケット名',

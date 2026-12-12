@@ -2,7 +2,13 @@
 // 結合テスト用の expo-router 代替（src/test/integration.tsx から jest.doMock で差し込む）。
 // 画面は実物（src/app/index.tsx, settings.tsx）をつなぎ、スタックの積み・戻しだけをメモリ上で再現する。
 // 実際の Stack と同じく、一覧画面は設定画面の下で生きたまま（アンマウントしない）にする。
-import { type ReactElement, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  type ReactElement,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+} from 'react';
 import { View } from 'react-native';
 
 let stack: string[] = ['/'];
@@ -31,6 +37,15 @@ export const router = {
   }),
 };
 
+// 画面ごとのフォーカス状態。最前面の画面だけが true
+const FocusContext = createContext(true);
+
+/** expo-router の useFocusEffect の代替。フォーカス中だけ effect を実行し、外れたら後始末する */
+export function useFocusEffect(effect: () => void | (() => void)): void {
+  const focused = useContext(FocusContext);
+  useEffect(() => (focused ? effect() : undefined), [focused, effect]);
+}
+
 export const currentPath = (): string => stack[stack.length - 1] ?? '/';
 
 export function Stack(): ReactElement {
@@ -42,7 +57,9 @@ export function Stack(): ReactElement {
   return (
     <>
       <View style={onSettings ? { display: 'none' } : { flex: 1 }}>
-        <ListScreen />
+        <FocusContext.Provider value={!onSettings}>
+          <ListScreen />
+        </FocusContext.Provider>
       </View>
       {onSettings ? <SettingsScreen /> : null}
     </>
