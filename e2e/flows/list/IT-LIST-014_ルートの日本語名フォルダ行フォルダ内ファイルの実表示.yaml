@@ -1,0 +1,45 @@
+appId: ${APP_ID}
+name: IT-LIST-014 ルートの日本語名・フォルダ行・フォルダ内ファイルの実表示
+tags: [integration, list]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+# 日本語・空白を含むファイル名
+- assertVisible:
+    id: list-row-日本語 ファイル.txt
+- assertVisible: "日本語 ファイル.txt"
+# フォルダ行は名前のみ（末尾の / なし）
+- assertVisible:
+    id: list-folder-empty
+- assertVisible: "docs"
+- assertVisible: "empty"
+- assertNotVisible: ".*docs/.*"
+- assertNotVisible: ".*empty/.*"
+# docs → sub と開き、deep.txt はフォルダ部分を含まない表示名で出る
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- assertVisible: "deep.txt"
+- assertNotVisible: ".*docs/sub/.*"
+- assertNotVisible: ".*sub/deep.txt.*"
+- takeScreenshot: tests/evidence/IT-LIST-014

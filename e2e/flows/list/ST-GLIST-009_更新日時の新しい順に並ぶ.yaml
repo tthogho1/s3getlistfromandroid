@@ -9,8 +9,17 @@ tags: [system, list]
       USER_VALUE: ${USER_BUCKET}
 - extendedWaitUntil:
     visible:
-      id: list-row-報告書_2026年12月.pdf
+      id: list-folder-archive
     timeout: 15000
+# フォルダ行（archive → docs、名前の昇順）が先頭。ファイル行の間に混ざらない
+- assertVisible:
+    id: list-folder-docs
+    below:
+      id: list-folder-archive
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+    below:
+      id: list-folder-docs
 - assertVisible:
     id: list-row-photo.jpg
     below:
@@ -23,6 +32,10 @@ tags: [system, list]
     id: list-row-edge-1k.bin
     below:
       id: list-row-note.txt
+# フォルダ 2 行分だけ下に押されるため、画面外ならスクロールして到達する
+- scrollUntilVisible:
+    element:
+      id: list-row-edge-1m.bin
 - assertVisible:
     id: list-row-edge-1m.bin
     below:

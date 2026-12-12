@@ -23,9 +23,20 @@ tags: [system, error]
 - assertVisible: "保存しました"
 - extendedWaitUntil:
     visible:
-      id: list-row-報告書_2026年12月.pdf
+      id: list-folder-archive
     timeout: 15000
 - assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- assertNotVisible:
+    id: list-state-message
+# バケット A のフォルダ（先頭）とファイル（新しい順）
+- assertVisible:
+    id: list-folder-docs
+    below:
+      id: list-folder-archive
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+    below:
+      id: list-folder-docs
 - assertVisible:
     id: list-row-photo.jpg
     below:

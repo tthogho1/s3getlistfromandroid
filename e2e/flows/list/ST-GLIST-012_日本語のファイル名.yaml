@@ -9,7 +9,12 @@ tags: [system, list]
       USER_VALUE: ${USER_BUCKET}
 - extendedWaitUntil:
     visible:
-      id: list-row-報告書_2026年12月.pdf
+      id: list-folder-docs
     timeout: 15000
+# フォルダ行（archive・docs）の下の最初のファイル行（最新）が報告書
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+    below:
+      id: list-folder-docs
 - assertVisible: "報告書_2026年12月.pdf"
 - takeScreenshot: tests/evidence/ST-GLIST-012

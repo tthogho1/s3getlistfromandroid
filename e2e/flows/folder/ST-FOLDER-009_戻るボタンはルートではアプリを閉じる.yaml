@@ -1,0 +1,19 @@
+appId: ${APP_ID}
+name: ST-FOLDER-009 Android の戻るボタンは、ルートではアプリを閉じる
+tags: [system, folder]
+---
+# 仕様書 7 章: 実行環境によって終了判定が不安定な場合は manual へ変更する
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- assertNotVisible:
+    id: list-up-button
+- back
+# アプリが閉じ、一覧・パスバーがどちらも見えなくなる（アプリ内でフォルダ移動などが起きていない）
+- assertNotVisible:
+    id: list-path-bar
+- assertNotVisible:
+    id: list-flatlist
+- assertNotVisible:
+    id: list-menu-button

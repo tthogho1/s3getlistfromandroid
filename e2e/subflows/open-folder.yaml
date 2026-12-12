@@ -1,0 +1,9 @@
+# 一覧のフォルダ行 FOLDER をタップして中に入る（「上へ」ボタンが出るまで待つ。中身の表示待ちは呼び出し側で行う）
+appId: ${APP_ID}
+---
+- tapOn:
+    id: list-folder-${FOLDER}
+- extendedWaitUntil:
+    visible:
+      id: list-up-button
+    timeout: 15000

@@ -23,5 +23,7 @@ tags: [system, list]
 - assertVisible: ".*\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}.*"
 - assertVisible: ".*${PHOTO_JPG_MODIFIED}.*"
 - assertVisible: ".*${NOTE_TXT_MODIFIED}.*"
-- assertNotVisible: ".*files/.*"
+# ファイル名にフォルダのパス（docs/ など）は付かない
+- assertNotVisible: ".*docs/.*"
+- assertNotVisible: ".*archive/.*"
 - takeScreenshot: tests/evidence/ST-GLIST-008

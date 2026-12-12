@@ -1,0 +1,51 @@
+appId: ${APP_ID}
+name: ST-FOLDER-005 開いているフォルダ自身は、中身の一覧に出ない
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+# 手順 2: 行は sub（フォルダ）と guide.txt だけ。docs / docs/ や名前が空の行はない
+- assertVisible:
+    id: list-folder-sub
+- assertNotVisible:
+    id: list-folder-docs
+- assertNotVisible:
+    id: list-row-docs
+- assertNotVisible:
+    id: list-row-docs/
+- assertNotVisible:
+    id: list-row-
+- assertNotVisible:
+    id: list-folder-
+- assertNotVisible: ".*docs/.*"
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+# 手順 3: 行は deep.txt の 1 つだけ。sub の行は出ない
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- assertNotVisible:
+    id: list-folder-sub
+- assertNotVisible:
+    id: list-row-sub
+- assertNotVisible:
+    id: list-row-sub/
+- assertNotVisible:
+    id: list-row-guide.txt
+- assertNotVisible:
+    id: list-row-
+- assertNotVisible: ".*sub/.*"
+- takeScreenshot: tests/evidence/ST-FOLDER-005

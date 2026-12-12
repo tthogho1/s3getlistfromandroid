@@ -1,0 +1,46 @@
+appId: ${APP_ID}
+name: IT-AWS-003 実 S3 でフォルダを開き、パスバーで戻る
+tags: [integration, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_GUEST_A}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+# 手順 2: guide.txt と sub、docs/ 自身の行は出ない。パスバーは バケット名 / docs、上へ表示
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-folder-sub
+- assertNotVisible:
+    id: list-row-docs/
+- assertNotVisible:
+    id: list-folder-docs
+- assertVisible: "${BUCKET_GUEST_A}"
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- assertVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/IT-AWS-003-docs
+# 手順 3-4: パスバー先頭でルートへ
+- tapOn:
+    id: list-path-segment-0
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-folder-empty
+- assertVisible:
+    id: list-row-new.png
+- assertNotVisible:
+    id: list-up-button
+- assertNotVisible:
+    id: list-path-segment-1
+- takeScreenshot: tests/evidence/IT-AWS-003

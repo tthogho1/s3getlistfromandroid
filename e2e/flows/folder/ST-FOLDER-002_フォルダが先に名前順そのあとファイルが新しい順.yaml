@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: ST-FOLDER-002 フォルダが先に名前順、そのあとファイルが新しい順に並ぶ
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- extendedWaitUntil:
+    visible:
+      id: list-row-small-1k.bin
+    timeout: 15000
+# docs → empty（フォルダ・名前の昇順）
+- assertVisible:
+    id: list-folder-empty
+    below:
+      id: list-folder-docs
+# ファイルはフォルダより下（新しい順: 報告書 → medium → small）
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+    below:
+      id: list-folder-empty
+- assertVisible:
+    id: list-row-medium-6m.bin
+    below:
+      id: list-row-報告書_2026年12月.pdf
+- assertVisible:
+    id: list-row-small-1k.bin
+    below:
+      id: list-row-medium-6m.bin
+- takeScreenshot: tests/evidence/ST-FOLDER-002

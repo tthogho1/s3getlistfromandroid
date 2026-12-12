@@ -1,0 +1,39 @@
+appId: ${APP_ID}
+name: IT-AWS-002 ルート一覧で ACCESS_DENIED が出ない（付録 A-2 のポリシー）
+tags: [integration, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_GUEST_A}
+# ルート
+- assertVisible:
+    id: list-row-new.png
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- assertNotVisible:
+    id: list-state-message
+# docs
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- assertNotVisible:
+    id: list-state-message
+# docs/sub
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+- assertNotVisible:
+    id: list-state-message
+- takeScreenshot: tests/evidence/IT-AWS-002

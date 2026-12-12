@@ -1,0 +1,40 @@
+appId: ${APP_ID}
+name: ST-FOLDER-004 フォルダをタップすると中が表示され、パスバーにフォルダ名が加わる
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-folder-sub
+# フォルダ sub は guide.txt より上
+- assertVisible:
+    id: list-row-guide.txt
+    below:
+      id: list-folder-sub
+# ルートのファイルは出ない
+- assertNotVisible:
+    id: list-row-small-1k.bin
+- assertNotVisible:
+    id: list-row-medium-6m.bin
+- assertNotVisible:
+    id: list-folder-empty
+# パスバー: バケット F / docs、上へボタン
+- assertVisible:
+    id: list-path-segment-0
+- assertVisible: "${BUCKET_F}"
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- assertVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-004

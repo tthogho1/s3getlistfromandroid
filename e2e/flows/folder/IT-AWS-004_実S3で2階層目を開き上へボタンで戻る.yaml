@@ -1,0 +1,64 @@
+appId: ${APP_ID}
+name: IT-AWS-004 実 S3 で 2 階層目を開き、上へボタンで戻る
+tags: [integration, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_GUEST_A}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+# 手順 2: deep.txt だけ。パスバーは バケット名 / docs / sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- assertNotVisible:
+    id: list-row-guide.txt
+- assertNotVisible:
+    id: list-folder-sub
+- assertVisible: "${BUCKET_GUEST_A}"
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- assertVisible:
+    id: list-path-segment-2
+- assertVisible: "sub"
+- takeScreenshot: tests/evidence/IT-AWS-004-sub
+# 手順 3: 上へ → docs
+- tapOn:
+    id: list-up-button
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-folder-sub
+- assertVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-path-segment-2
+- assertVisible:
+    id: list-up-button
+# 手順 4: 上へ → ルート
+- tapOn:
+    id: list-up-button
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-row-new.png
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/IT-AWS-004

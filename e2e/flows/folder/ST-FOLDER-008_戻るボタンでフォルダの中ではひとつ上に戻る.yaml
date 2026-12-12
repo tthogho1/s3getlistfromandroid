@@ -1,0 +1,51 @@
+appId: ${APP_ID}
+name: ST-FOLDER-008 Android の戻るボタンで、フォルダの中ではひとつ上に戻る
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+# 手順 2: 戻る → docs（アプリは閉じない）
+- back
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-folder-sub
+- assertVisible:
+    id: list-path-bar
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- assertNotVisible:
+    id: list-path-segment-2
+- takeScreenshot: tests/evidence/ST-FOLDER-008-docs
+# 手順 3: 戻る → ルート（アプリは閉じない）
+- back
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-path-bar
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-008

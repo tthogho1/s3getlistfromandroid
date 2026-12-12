@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: ST-FOLDER-019 フォルダの中のファイル名は、フォルダのパスを除いて表示される
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+# 手順 2: guide.txt（docs/guide.txt とは出ない）、日時 YYYY/MM/DD HH:mm、サイズ 2.0 KB
+- assertVisible: "guide.txt"
+- assertNotVisible: ".*docs/guide.txt.*"
+- assertVisible: ".*\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}.*"
+- assertVisible: "2\\.0 KB"
+- takeScreenshot: tests/evidence/ST-FOLDER-019-docs
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+# 手順 3: deep.txt（docs/sub/deep.txt とは出ない）、サイズ 1023 B
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- assertVisible: "deep.txt"
+- assertNotVisible: ".*docs/sub/deep.txt.*"
+- assertNotVisible: ".*sub/deep.txt.*"
+- assertVisible: "1023 B"
+- takeScreenshot: tests/evidence/ST-FOLDER-019

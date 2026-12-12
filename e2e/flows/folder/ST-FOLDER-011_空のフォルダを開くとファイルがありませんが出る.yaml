@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: ST-FOLDER-011 空のフォルダを開くと「ファイルがありません」が出る
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: empty
+- extendedWaitUntil:
+    visible: "ファイルがありません"
+    timeout: 15000
+# エラー・再試行は出ず、パスバーと上へは残る
+- assertNotVisible:
+    id: list-state-retry
+- assertNotVisible: "再試行"
+- assertVisible: "${BUCKET_F}"
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "empty"
+- assertVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-011
+- tapOn:
+    id: list-up-button
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertNotVisible: "ファイルがありません"

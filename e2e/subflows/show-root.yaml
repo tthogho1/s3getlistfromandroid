@@ -1,0 +1,12 @@
+# 初期状態から BUCKET_VALUE をゲスト用に保存し、ルートのフォルダ行 docs が出るまで待つ（フォルダ閲覧ケースの起点）
+appId: ${APP_ID}
+---
+- runFlow:
+    file: configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_VALUE}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000

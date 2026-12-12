@@ -1,0 +1,46 @@
+appId: ${APP_ID}
+name: ST-FOLDER-017 アプリを終了して起動し直すと、ルートから始まる
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+# 終了して起動し直す（データは消さない）
+- runFlow: ../../subflows/restart-app.yaml
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-folder-empty
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+- assertNotVisible:
+    id: list-row-deep.txt
+- assertVisible: "${BUCKET_F}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+# 設定画面や未設定の案内は出ない
+- assertNotVisible:
+    id: settings-save
+- assertNotVisible: "バケット名を設定してください"
+- takeScreenshot: tests/evidence/ST-FOLDER-017

@@ -1,0 +1,42 @@
+appId: ${APP_ID}
+name: ST-FOLDER-016 フォルダの中でゲスト用バケットを変えると、新しいバケットのルートが表示される
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+- runFlow:
+    file: ../../subflows/fill-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+- tapOn:
+    id: settings-save
+- assertVisible: "保存しました"
+# バケット A のルート（4-2: archive・docs フォルダと報告書ほかのファイル）
+- extendedWaitUntil:
+    visible:
+      id: list-row-報告書_2026年12月.pdf
+    timeout: 15000
+- assertVisible:
+    id: list-folder-archive
+- assertVisible:
+    id: list-row-photo.jpg
+# バケット F の guide.txt は出ない
+- assertNotVisible:
+    id: list-row-guide.txt
+- assertVisible: "${BUCKET_A}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-016

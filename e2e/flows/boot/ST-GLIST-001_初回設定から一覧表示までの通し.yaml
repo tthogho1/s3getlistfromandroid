@@ -13,14 +13,29 @@ tags: [system, boot]
       GUEST_VALUE: ${BUCKET_A}
       USER_VALUE: ${USER_BUCKET}
 - assertVisible: "保存しました"
+# バケット A のルート: フォルダ（archive → docs）が先頭、続いてファイルが新しい順
 - extendedWaitUntil:
     visible:
-      id: list-row-報告書_2026年12月.pdf
+      id: list-folder-archive
     timeout: 15000
+- assertVisible:
+    id: list-folder-docs
+    below:
+      id: list-folder-archive
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+    below:
+      id: list-folder-docs
 - assertVisible:
     id: list-row-photo.jpg
     below:
       id: list-row-報告書_2026年12月.pdf
+# パスバーはバケット A の名前だけ、上へボタンなし
+- assertVisible:
+    id: list-path-segment-0
+- assertVisible: "${BUCKET_A}"
+- assertNotVisible:
+    id: list-up-button
 - assertVisible: "ゲスト"
 - runFlow: ../../subflows/open-menu.yaml
 - assertVisible: "バケット設定"

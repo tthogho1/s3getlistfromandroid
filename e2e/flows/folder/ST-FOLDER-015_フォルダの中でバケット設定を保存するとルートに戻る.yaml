@@ -1,0 +1,49 @@
+appId: ${APP_ID}
+name: ST-FOLDER-015 フォルダの中でバケット設定を保存すると、ルートに戻る
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+# ログインユーザー用だけを別の有効なバケット名（BUCKET_A）に書き換えて保存。ゲスト用は変えない
+- runFlow:
+    file: ../../subflows/fill-user.yaml
+    env:
+      USER_VALUE: ${BUCKET_A}
+- tapOn:
+    id: settings-save
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-folder-empty
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+- assertNotVisible:
+    id: list-row-deep.txt
+- assertVisible: "${BUCKET_F}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-015

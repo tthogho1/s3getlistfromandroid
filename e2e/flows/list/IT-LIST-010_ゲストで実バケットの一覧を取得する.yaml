@@ -10,10 +10,18 @@ tags: [integration, list]
 - assertVisible: "保存しました"
 - extendedWaitUntil:
     visible:
-      id: list-row-new.png
+      id: list-folder-docs
     timeout: 15000
 - assertVisible: "ゲスト"
-# 更新日時の降順（new.png 最新 > mid.pdf > old.txt 最古）
+# フォルダ行（docs → empty）が先、続くファイル行が更新日時の降順（new.png が先頭のファイル）
+- assertVisible:
+    id: list-folder-empty
+    below:
+      id: list-folder-docs
+- assertVisible:
+    id: list-row-new.png
+    below:
+      id: list-folder-empty
 - assertVisible:
     id: list-row-mid.pdf
     below:
@@ -22,7 +30,9 @@ tags: [integration, list]
     id: list-row-old.txt
     below:
       id: list-row-mid.pdf
-# files/ 外のオブジェクト・フォルダ相当キーは表示されない
-- assertNotVisible: ".*files/.*"
-- assertNotVisible: ".*emptydir.*"
+# docs 配下のファイルはルートに出ない（詳細は IT-AWS-001）
+- assertNotVisible:
+    id: list-row-guide.txt
+- assertNotVisible:
+    id: list-row-deep.txt
 - takeScreenshot: tests/evidence/IT-LIST-010

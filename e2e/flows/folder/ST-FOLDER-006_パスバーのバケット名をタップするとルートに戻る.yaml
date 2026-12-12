@@ -1,0 +1,34 @@
+appId: ${APP_ID}
+name: ST-FOLDER-006 パスバーのバケット名をタップするとルートに戻る
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- tapOn:
+    id: list-path-segment-0
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-folder-empty
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+- assertNotVisible:
+    id: list-row-guide.txt
+- assertVisible: "${BUCKET_F}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-006

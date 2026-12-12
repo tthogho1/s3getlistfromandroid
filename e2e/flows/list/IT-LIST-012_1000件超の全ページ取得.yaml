@@ -7,7 +7,7 @@ tags: [integration, list, large]
     env:
       GUEST_VALUE: ${BUCKET_BIG}
       USER_VALUE: ${USER_BUCKET}
-# 先頭が最新の item-1001.txt（1 ページ目の 1,000 件で止まっていない）
+# BUCKET_BIG はルートに item-0001〜1001（フォルダなし）。先頭が最新の item-1001.txt（1 ページ目の 1,000 件で止まっていない）
 - extendedWaitUntil:
     visible:
       id: list-row-item-1001.txt

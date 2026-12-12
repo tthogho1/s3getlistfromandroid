@@ -1,0 +1,72 @@
+appId: ${APP_ID}
+name: IT-AWS-005 実機の戻るボタンでひとつ上へ戻る
+tags: [integration, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_GUEST_A}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+# 手順 2: 戻る → docs の一覧
+- back
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-folder-sub
+- assertNotVisible:
+    id: list-path-segment-2
+# 手順 3: 戻る → ルート（アプリは閉じない）
+- back
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-path-bar
+- assertNotVisible:
+    id: list-up-button
+# 手順 4: docs を開き、メニュー → バケット設定
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- runFlow: ../../subflows/open-settings-from-menu.yaml
+# 手順 5: 戻る → 設定画面だけが閉じ、docs のまま
+- back
+- extendedWaitUntil:
+    visible:
+      id: list-menu-button
+    timeout: 10000
+- assertNotVisible:
+    id: settings-save
+- assertVisible:
+    id: list-row-guide.txt
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- assertVisible:
+    id: list-up-button
+- assertNotVisible:
+    id: list-folder-docs
+- takeScreenshot: tests/evidence/IT-AWS-005

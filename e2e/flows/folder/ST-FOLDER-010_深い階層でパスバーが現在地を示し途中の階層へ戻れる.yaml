@@ -1,0 +1,59 @@
+appId: ${APP_ID}
+name: ST-FOLDER-010 深い階層（docs/sub/）でパスバーが現在地を示し、途中の階層へ戻れる
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-folder-sub
+    timeout: 15000
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: sub
+# 手順 2: パスバーが バケット F / docs / sub、一覧は deep.txt だけ
+- extendedWaitUntil:
+    visible:
+      id: list-row-deep.txt
+    timeout: 15000
+- assertVisible: "${BUCKET_F}"
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- assertVisible:
+    id: list-path-segment-2
+- assertVisible: "sub"
+- assertNotVisible:
+    id: list-row-guide.txt
+- takeScreenshot: tests/evidence/ST-FOLDER-010-sub
+# 手順 3: 現在地（一番右）をタップしても移動しない
+- tapOn:
+    id: list-path-segment-2
+- assertVisible:
+    id: list-row-deep.txt
+- assertVisible:
+    id: list-path-segment-2
+- assertNotVisible:
+    id: list-row-guide.txt
+# 手順 4: docs をタップ → docs の中
+- tapOn:
+    id: list-path-segment-1
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-folder-sub
+- assertNotVisible:
+    id: list-path-segment-2
+- assertVisible:
+    id: list-path-segment-1
+- assertVisible: "docs"
+- takeScreenshot: tests/evidence/ST-FOLDER-010

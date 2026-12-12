@@ -1,0 +1,44 @@
+appId: ${APP_ID}
+name: ST-GLIST-010 フォルダはフォルダ行になり、フォルダの中身と印のキーは出ない
+tags: [system, list]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_A}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-folder-archive
+    timeout: 15000
+# 「archive」（印のキーなし）と「docs」（印のキー＋中のファイルあり）がフォルダ行として表示される
+- assertVisible:
+    id: list-folder-docs
+- assertVisible: "archive"
+- assertVisible: "docs"
+# 印のキー（docs/）の行・フォルダの中のファイル（memo.txt、old.txt）はルートに出ない
+- assertNotVisible:
+    id: list-row-docs/
+- assertNotVisible:
+    id: list-row-archive/
+- assertNotVisible: ".*docs/.*"
+- assertNotVisible:
+    id: list-row-memo.txt
+- assertNotVisible:
+    id: list-row-old.txt
+- assertNotVisible: ".*memo\\.txt.*"
+# バケット直下の readme-root.txt はファイルとして最後のほうに表示される
+- scrollUntilVisible:
+    element:
+      id: list-row-readme-root.txt
+    timeout: 30000
+- assertVisible:
+    id: list-row-readme-root.txt
+# 最後までスクロールしても、フォルダの中身・印のキーは出ない
+- assertNotVisible:
+    id: list-row-memo.txt
+- assertNotVisible:
+    id: list-row-old.txt
+- assertNotVisible:
+    id: list-row-docs/
+- takeScreenshot: tests/evidence/ST-GLIST-010

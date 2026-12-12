@@ -1,0 +1,39 @@
+appId: ${APP_ID}
+name: ST-FOLDER-007 「上へ」ボタンでひとつ上に戻る（ルートでは出ない）
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/show-root.yaml
+    env:
+      BUCKET_VALUE: ${BUCKET_F}
+# 手順 1: ルートでは上へボタンなし
+- assertNotVisible:
+    id: list-up-button
+# 手順 2: docs を開くと上へボタンが出る
+- runFlow:
+    file: ../../subflows/open-folder.yaml
+    env:
+      FOLDER: docs
+- extendedWaitUntil:
+    visible:
+      id: list-row-guide.txt
+    timeout: 15000
+- assertVisible:
+    id: list-up-button
+# 手順 3: 上へ → ルート
+- tapOn:
+    id: list-up-button
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+- assertNotVisible:
+    id: list-row-guide.txt
+- assertVisible: "${BUCKET_F}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/ST-FOLDER-007

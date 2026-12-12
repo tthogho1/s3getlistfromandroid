@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+name: ST-FOLDER-001 起動するとバケットの一番上の階層が、フォルダとファイルで表示される
+tags: [system, folder]
+---
+- runFlow:
+    file: ../../subflows/launch-clean.yaml
+- runFlow: ../../subflows/open-settings-from-notset.yaml
+- runFlow:
+    file: ../../subflows/save-buckets.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_F}
+      USER_VALUE: ${USER_BUCKET}
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+- assertVisible:
+    id: list-folder-empty
+- assertVisible:
+    id: list-row-報告書_2026年12月.pdf
+- assertVisible:
+    id: list-row-medium-6m.bin
+- assertVisible:
+    id: list-row-small-1k.bin
+# パスバーはバケット F の名前だけ、上へボタンなし
+- assertVisible:
+    id: list-path-bar
+- assertVisible:
+    id: list-path-segment-0
+- assertVisible: "${BUCKET_F}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+# files フォルダは作っていないのに、バケット直下のファイルが見える
+- assertNotVisible:
+    id: list-folder-files
+- takeScreenshot: tests/evidence/ST-FOLDER-001

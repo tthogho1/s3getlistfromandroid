@@ -1,0 +1,39 @@
+appId: ${APP_ID}
+name: IT-AWS-001 実 S3 のルート一覧（path 空、詳細設計 0 章 #9）
+tags: [integration, folder]
+---
+- runFlow:
+    file: ../../subflows/configure-guest.yaml
+    env:
+      GUEST_VALUE: ${BUCKET_GUEST_A}
+      USER_VALUE: ${USER_BUCKET}
+- assertVisible: "保存しました"
+- extendedWaitUntil:
+    visible:
+      id: list-folder-docs
+    timeout: 15000
+# エラー表示にならない（空 path が検証エラーで拒否されていない）
+- assertNotVisible:
+    id: list-state-message
+- assertNotVisible: "この操作は許可されていません。バケット名が正しいか確認してください"
+# フォルダ行が名前の昇順（docs → empty）、続いてファイル行が新しい順（new.png が最初）
+- assertVisible:
+    id: list-folder-empty
+    below:
+      id: list-folder-docs
+- assertVisible:
+    id: list-row-new.png
+    below:
+      id: list-folder-empty
+# docs 配下のファイルはルートに出ない
+- assertNotVisible:
+    id: list-row-guide.txt
+# パスバーはバケット名だけ、上へボタンなし
+- assertVisible:
+    id: list-path-segment-0
+- assertVisible: "${BUCKET_GUEST_A}"
+- assertNotVisible:
+    id: list-path-segment-1
+- assertNotVisible:
+    id: list-up-button
+- takeScreenshot: tests/evidence/IT-AWS-001
